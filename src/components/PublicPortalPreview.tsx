@@ -528,7 +528,7 @@ export const PublicPortalPreview: React.FC<PublicPortalPreviewProps> = ({
             className={`${innerWidth} flex flex-col gap-1.5`}
           >
             <span>{copy.footerNotice}</span>
-            <a href="https://docs.google.com/forms/d/e/1FAIpQLSdB0bL7idBo5jEnumB6RQzQyG17g8YJCfg775MS0XWXm-tWvw/viewform" target="_blank" rel="noopener"
+            <a href="https://github.com/PankajKukreti/MyDavaOnline" target="_blank" rel="noopener"
               className="no-print font-semibold text-teal-700">Made with MyDavaOnline · Make your free pharmacy page →</a>
             {profile.customDomain?.trim() && <span className="font-mono text-slate-400 break-all">{displayDomain}</span>}
           </div>

@@ -2,17 +2,14 @@
 
 Your pharmacy's public page (licence, pharmacist, weekly stock) plus a counter QR poster. It's free and runs on your own Google account.
 
-## Setup (10 min) / सेटअप
-1. Create a new **Google Sheet** → **Extensions → Apps Script**.
-2. Paste **Code.gs** into the existing code file.
-3. Click **+ → HTML**, type the name **Page** (just `Page`), and paste **Page.html** into it. Save.
-4. **Deploy → New deployment → Web app** → Execute as: **Me** · Who has access: **Anyone** → Deploy → Allow.
-   (If Google shows "unverified app": Advanced → Go to project. It's your own copy.)
-5. Open your link while signed in to the same Google account and tap **✏️ Edit your store** (only you see this button). Fill in Store Setup and Weekly Stock; it saves automatically.
-   The plain link (`…/exec`) is the public page. Share that one and put it on the QR.
-6. Go to the QR Poster step, print it, and put it at your billing counter.
+## Setup (5 min) / सेटअप
+1. **Make your copy:** open this link and click **Make a copy**:
+   https://docs.google.com/spreadsheets/d/1-lKg6hGKJdD7Ak7lgT6ejcHqr6-MYFw8O6jkj49C28E/copy
+2. **Put it online:** in your copy, go to **Extensions → Apps Script → Deploy → New deployment → Web app**. Set Execute as: **Me** and Who has access: **Anyone**, then **Deploy → Allow**.
+   (If Google says "unverified app": Advanced → Go to project. It's your own copy.)
+3. **Fill it in:** open your web app link (signed in to the same Google account) → tap **✏️ Edit your store** → fill in the 4 steps → print the QR poster for your counter.
 
-Update stock every week. You'll get a reminder email every Monday.
+Share the plain link (`…/exec`) with customers; it shows only the public page. You'll get a reminder email every Monday to update stock.
 
 ## Help / मदद
 https://docs.google.com/forms/d/e/1FAIpQLSdB0bL7idBo5jEnumB6RQzQyG17g8YJCfg775MS0XWXm-tWvw/viewform

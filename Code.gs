@@ -1,5 +1,5 @@
 /**
- * MyDavaOnline — v7 Owner bar · 11 Dec 2026
+ * MyDavaOnline — v8 Template · 11 Dec 2026
  * Paste this in a Google Sheet: Extensions → Apps Script.
  * Needs one more file: + → HTML → name it  Page  → paste Page.html
  * Independent free helper tool, not a government service.

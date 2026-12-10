@@ -420,7 +420,7 @@ function HelpButton({ onGuide }: { onGuide: () => void }) {
 }
 
 function AboutPage({ onClose }: { onClose: () => void }) {
-  const share = `https://wa.me/?text=${encodeURIComponent('MyDavaOnline — free pharmacy website & QR poster for the UP FSDA rule. Get it here: ' + HELP_LINK)}`;
+  const share = `https://wa.me/?text=${encodeURIComponent('MyDavaOnline — free pharmacy website & QR poster for the UP FSDA rule. Get it here: https://github.com/PankajKukreti/MyDavaOnline')}`;
   return (
     <div className="no-print fixed inset-0 z-[60] bg-slate-900/50 flex items-end sm:items-center justify-center sm:p-6" onClick={onClose}>
       <div className="bg-white w-full sm:max-w-lg max-h-[90vh] overflow-y-auto rounded-t-2xl sm:rounded-2xl p-6 space-y-4 text-sm text-slate-700" onClick={(e) => e.stopPropagation()}>
