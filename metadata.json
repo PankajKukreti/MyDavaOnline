@@ -1,0 +1,6 @@
+{
+  "name": "MyDavaOnline — Pharmacy Compliance & QR Portal",
+  "description": "8-field pharmacy compliance portal builder, weekly stock sheet, live customer webpage, and printable counter QR standee for UPFSDA and Pan-India pharmacies.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
