@@ -7,6 +7,7 @@ Your pharmacy's public page (licence, pharmacist, weekly stock) plus a counter Q
    https://docs.google.com/spreadsheets/d/1-lKg6hGKJdD7Ak7lgT6ejcHqr6-MYFw8O6jkj49C28E/copy
 2. **Put it online:** in your copy, go to **Extensions → Apps Script → Deploy → New deployment → Web app**. Set Execute as: **Me** and Who has access: **Anyone**, then **Deploy → Allow**.
    (If Google says "unverified app": Advanced → Go to project. It's your own copy.)
+   Google will ask for permission 2 times (at Deploy and on first open). This is normal and only happens once. / Google 2 बार अनुमति मांगेगा, यह सामान्य है और सिर्फ एक बार होता है।
 3. **Fill it in:** open your web app link (signed in to the same Google account) → tap **✏️ Edit your store** → fill in the 4 steps → print the QR poster for your counter.
 
 Share the plain link (`…/exec`) with customers; it shows only the public page. You'll get a reminder email every Monday to update stock.
