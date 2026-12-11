@@ -365,9 +365,9 @@ export const QrStandeeAndPlans: React.FC<QrStandeeAndPlansProps> = ({
       </div>
 
       {/* Main Two-Column Grid: Printable A4 Poster + Service Options */}
-      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-6 space-y-6 lg:space-y-0">
+      <div className="lg:grid lg:grid-cols-[minmax(0,620px)_minmax(0,1fr)] lg:gap-8 space-y-6 lg:space-y-0">
         {/* Printable A4 Wall Poster */}
-        <div className="max-w-2xl mx-auto space-y-3">
+        <div className="space-y-3">
           <div className="no-print flex flex-wrap items-center justify-between gap-2">
             {/* Link Target Toggle */}
             <div className="hidden">

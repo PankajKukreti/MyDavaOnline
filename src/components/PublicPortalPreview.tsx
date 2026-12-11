@@ -50,6 +50,8 @@ export const PublicPortalPreview: React.FC<PublicPortalPreviewProps> = ({
   const [statusFilter, setStatusFilter] = useState<'all' | StockStatus>('all');
   const [imgFailed, setImgFailed] = useState(false);
   const [addrOpen, setAddrOpen] = useState(false);
+  const detailRows = [profile.drugLicenseNumbers, profile.licenseHolderName, profile.address, profile.storePhone, profile.storeHours]
+    .filter((v) => String(v || '').trim());
 
   const copy = PORTAL_COPY[lang];
   const preset = STATE_PRESETS[profile.statePreset];
@@ -154,7 +156,7 @@ export const PublicPortalPreview: React.FC<PublicPortalPreviewProps> = ({
               </div>
             </div>
 
-            <div className="lg:flex lg:items-start lg:justify-between lg:gap-8">
+            <div className="lg:grid lg:grid-cols-2 lg:gap-8 lg:items-start">
             <div className="min-w-0">
             <div className="flex items-center gap-4">
               {profile.pharmacistPhotoUrl && !imgFailed && (
@@ -200,8 +202,8 @@ export const PublicPortalPreview: React.FC<PublicPortalPreviewProps> = ({
               📤 Share on WhatsApp / शेयर करें
             </a>
             </div>
-            {!isCompact && (
-              <dl className="mt-4 lg:mt-0 lg:w-[420px] shrink-0 bg-white/10 rounded-xl p-4 text-sm text-white space-y-2.5">
+            {!isCompact && detailRows.length > 0 && (
+              <dl className="mt-4 lg:mt-0 bg-white/10 rounded-xl p-4 text-sm text-white grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3">
                 {[
                   [copy.licenseNumbers, profile.drugLicenseNumbers],
                   [copy.licenseHolder, profile.licenseHolderName],
@@ -209,7 +211,7 @@ export const PublicPortalPreview: React.FC<PublicPortalPreviewProps> = ({
                   [copy.storePhoneLabel, profile.storePhone],
                   [copy.storeHoursLabel, profile.storeHours],
                 ].filter(([, v]) => String(v || '').trim()).map(([k, v]) => (
-                  <div key={k}>
+                  <div key={k} className={k === copy.premisesAddress ? 'sm:col-span-2' : ''}>
                     <dt className="text-xs text-teal-100">{k}</dt>
                     <dd onClick={() => setAddrOpen(!addrOpen)}
                       className={`font-medium break-words ${k === copy.premisesAddress && !addrOpen ? 'line-clamp-3 cursor-pointer' : ''}`}>{v}</dd>

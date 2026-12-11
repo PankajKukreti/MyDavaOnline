@@ -18,6 +18,7 @@ import { PublicPortalPreview } from './components/PublicPortalPreview';
 import { QrStandeeAndPlans } from './components/QrStandeeAndPlans';
 import { isSampleId } from './components/StockSheetEditor';
 import { publicLink } from './components/ShortLinkBox';
+import { watchUiLanguage, type UiLang } from './components/uiLanguage';
 
 type ActiveTab = 'setup' | 'stock' | 'portal' | 'standee';
 
@@ -27,10 +28,20 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<ActiveTab>('setup');
   const [standalonePublic, setStandalonePublic] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
-    return (window as any).__VIEW__ === 'public';
+    const w = window as any;
+    const emptyStore = !w.__DATA__?.profile?.storeName;
+    return w.__VIEW__ === 'public' && !(w.__IS_OWNER__ && emptyStore);
   });
 
   const canEdit = !!(window as any).__IS_OWNER__;
+  const [uiLang, setUiLang] = useState<UiLang>(() => {
+    try { return (localStorage.getItem('mdo_ui_lang') as UiLang) || 'en'; } catch { return 'en'; }
+  });
+  useEffect(() => {
+    try { localStorage.setItem('mdo_ui_lang', uiLang); } catch {}
+    if (!canEdit) return;
+    return watchUiLanguage(uiLang);
+  }, [uiLang]);
   const [profile, setProfile] = useState<StoreProfile>(() => {
     try {
       const p = (window as any).__DATA__?.profile;
@@ -118,7 +129,7 @@ export default function App() {
         profile={profile}
         medicines={medicines}
         standalone
-        onExitStandalone={!canEdit ? undefined : () => {
+        onExitStandalone={true ? undefined : () => {
           setStandalonePublic(false);
           if (typeof window !== 'undefined') {
 
@@ -320,6 +331,14 @@ export default function App() {
                 <option key={n.id} value={n.id} disabled={!canOpen(n.id)}>Step {n.step} of 4 · {n.label}</option>
               ))}
             </select>
+          </div>
+          <div className="flex items-center rounded-lg border border-slate-300 overflow-hidden text-xs font-semibold shrink-0">
+            {(['en', 'hi'] as const).map((l) => (
+              <button key={l} type="button" onClick={() => setUiLang(l)}
+                className={`px-2.5 py-1.5 ${uiLang === l ? 'bg-teal-700 text-white' : 'text-slate-600 bg-white'}`}>
+                {l === 'en' ? 'EN' : 'हिंदी'}
+              </button>
+            ))}
           </div>
           {saveMsg && (
             <span className={`text-xs whitespace-nowrap ${saveMsg.startsWith('Not') ? 'text-red-600 font-semibold' : 'text-slate-500'}`}>{saveMsg}</span>

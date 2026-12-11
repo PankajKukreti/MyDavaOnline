@@ -1,5 +1,6 @@
+/** @OnlyCurrentDoc */
 /**
- * MyDavaOnline — v10 Short link · 11 Dec 2026
+ * MyDavaOnline — v11 Easy · 11 Dec 2026
  * Paste this in a Google Sheet: Extensions → Apps Script.
  * Needs one more file: + → HTML → name it  Page  → paste Page.html
  * Independent free helper tool, not a government service.
@@ -95,6 +96,20 @@ function weeklyReminder() {
   MailApp.sendEmail(Session.getEffectiveUser().getEmail(),
     'Update your medicine stock this week / इस हफ्ते स्टॉक अपडेट करें',
     'Please update your weekly medicine stock:\n' + ScriptApp.getService().getUrl() + '\n(Open it signed in to this Google account and tap Edit your store.)\n\n— MyDavaOnline');
+}
+
+var REGISTRY_URL = 'https://script.google.com/macros/s/AKfycbxXhOvVV0aH_Q6tvjlafRamtlva46CBgAxprnEzeTvuz9QVeq-selkZyENRTII8V-ohSQ/exec';
+
+/** Claims a short link like mydavaonline.github.io/pkmedical for this store. */
+function claimShortLink(slug, name, city) {
+  if (!isOwner_()) throw new Error('Only the store owner can do this');
+  var q = {
+    a: 'claim', s: String(slug || ''), u: ScriptApp.getService().getUrl(), k: ownerKey_(),
+    n: String(name || ''), c: String(city || '')
+  };
+  var qs = Object.keys(q).map(function (k) { return k + '=' + encodeURIComponent(q[k]); }).join('&');
+  var res = UrlFetchApp.fetch(REGISTRY_URL + '?' + qs, { muteHttpExceptions: true, followRedirects: true });
+  try { return JSON.parse(res.getContentText()); } catch (e) { return { ok: false, error: 'registry not reachable' }; }
 }
 
 function sheet_(ss, n) { return ss.getSheetByName(n) || ss.insertSheet(n); }

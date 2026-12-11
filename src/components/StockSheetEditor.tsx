@@ -350,6 +350,7 @@ export const StockSheetEditor: React.FC<StockSheetEditorProps> = ({
         )
       );
       setScanFeedback(`Updated ${cat.brandName} (+${qty} added, total ${updatedQty}).`);
+      setImportFeedback(`${cat.brandName}: already in your list, quantity updated to ${updatedQty} / पहले से लिस्ट में है, मात्रा अपडेट की गई`);
     } else {
       const newItem: MedicineItem = {
         id: `scan-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -462,6 +463,16 @@ export const StockSheetEditor: React.FC<StockSheetEditorProps> = ({
     const quantity = Math.max(0, Number.parseInt(newQty || '0', 10) || 0);
     const status: StockStatus =
       quantity === 0 ? 'Out of Stock' : quantity <= 10 ? 'Low Stock' : 'In Stock';
+
+    const dup = medicines.find((m) => m.brandName.trim().toLowerCase() === cleanBrand.toLowerCase());
+    if (dup) {
+      const q = dup.quantity + quantity;
+      onChangeMedicines(medicines.map((m) => (m.id === dup.id
+        ? { ...m, quantity: q, status: q === 0 ? 'Out of Stock' : q <= 10 ? 'Low Stock' : 'In Stock' } : m)));
+      setImportFeedback(`${dup.brandName}: already in your list, quantity updated to ${q} / पहले से लिस्ट में है, मात्रा अपडेट की गई`);
+      setNewBrand('');
+      return;
+    }
 
     const newItem: MedicineItem = {
       id: `med-${Date.now()}`,
@@ -680,7 +691,7 @@ export const StockSheetEditor: React.FC<StockSheetEditorProps> = ({
 
       </div>
 
-      <div className="space-y-6">
+      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-6 space-y-6 lg:space-y-0">
       <div className="min-w-0 space-y-6">
       {importFeedback && (
         <div className="bg-emerald-50 border border-emerald-200 rounded-lg px-4 py-2.5 text-xs font-medium text-emerald-800 flex items-center justify-between">
@@ -876,7 +887,7 @@ export const StockSheetEditor: React.FC<StockSheetEditorProps> = ({
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
+          <table className="w-full min-w-[720px] text-left border-collapse">
             <thead>
               <tr className="bg-slate-50 border-b border-slate-200 text-xs font-medium text-slate-600">
                 <th className="py-2.5 pl-4 pr-1 w-8">#</th>
@@ -1034,11 +1045,11 @@ export const StockSheetEditor: React.FC<StockSheetEditorProps> = ({
         </div>
       </div>
       </div>
-      <aside className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+      <aside className="space-y-4 lg:sticky lg:top-24 self-start">
       <details open className="bg-teal-50 border border-teal-200 rounded-xl p-4 text-sm text-teal-950">
         <summary className="font-semibold mb-1.5 cursor-pointer">ℹ️ How to add medicines / दवा कैसे जोड़ें</summary>
         <ol className="list-decimal pl-5 space-y-0.5">
-          <li>Click the <b>Medicine</b> box below and type the name or salt (e.g. <b>para</b>). / नीचे दवा का नाम लिखें।</li>
+          <li>Click the <b>Medicine</b> box and type the name or salt (e.g. <b>para</b>). / दवा का नाम लिखें।</li>
           <li>Pick from the list. Name, salt and company fill in by themselves. / लिस्ट से चुनें।</li>
           <li>Set quantity, then click <b>Add Row</b>. / मात्रा डालें और Add Row दबाएं।</li>
           <li>Add at least <b>5 medicines</b> and update every week. / कम से कम 5 दवाइयां जोड़ें।</li>

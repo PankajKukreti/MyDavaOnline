@@ -134,15 +134,9 @@ export const StoreSetupForm: React.FC<StoreSetupFormProps> = ({
     <div className="max-w-4xl mx-auto space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 border-b border-slate-200 pb-5">
         <div>
-          <p className="inline-block text-xs font-semibold text-white bg-teal-700 rounded-full px-3 py-1">
-            Go live in 5 minutes · Fill fields marked * / 5 मिनट में लाइव · * वाली जानकारी भरें
-          </p>
           <h1 className="text-2xl font-semibold text-slate-900 mt-1">
             Store &amp; Pharmacist Details
           </h1>
-          <p className="text-sm text-slate-600 mt-1 max-w-2xl">
-            Fill in your store and pharmacist details as required by the rules. It saves automatically. / स्टोर और फार्मासिस्ट की जानकारी भरें, यह अपने आप सेव होती है।
-          </p>
         </div>
         <div className="hidden">
           <button
@@ -164,6 +158,7 @@ export const StoreSetupForm: React.FC<StoreSetupFormProps> = ({
         </div>
       </div>
 
+      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-6 space-y-6 lg:space-y-0">
       <form onSubmit={handleSaveAndPreview} className="bg-white border border-slate-200 rounded-xl divide-y divide-slate-200">
         {/* Field 1 & 2: State Rule + Store Type */}
         <div className="p-6 grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -514,6 +509,13 @@ export const StoreSetupForm: React.FC<StoreSetupFormProps> = ({
           </div>
         </div>
       </form>
+      <aside className="lg:sticky lg:top-24 self-start bg-teal-50 border border-teal-200 rounded-xl p-5 text-sm text-teal-950 space-y-3">
+        <p className="font-semibold text-base">Go live in 5 minutes / 5 मिनट में लाइव</p>
+        <p className="pt-3 border-t border-dashed border-teal-300">Fill all fields marked * / * वाली सभी जानकारी भरें</p>
+        <p className="pt-3 border-t border-dashed border-teal-300">Saves automatically ✓ / अपने आप सेव होता है ✓</p>
+        <p className="pt-3 border-t border-dashed border-teal-300">Photo: a clear face photo from your phone / फोन से साफ फोटो</p>
+      </aside>
+      </div>
     </div>
   );
 };

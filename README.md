@@ -7,7 +7,7 @@ https://mydavaonline.github.io/demo/ (no sign-in; your details stay on your devi
 
 ## Setup (5 min) / सेटअप
 1. **Make your copy:** open this link and click **Make a copy**:
-   https://docs.google.com/spreadsheets/d/1-lKg6hGKJdD7Ak7lgT6ejcHqr6-MYFw8O6jkj49C28E/copy
+   https://docs.google.com/spreadsheets/d/1rBlC-n6gdv3h7WU85ApGx7oP9yv1yTp_7FV5veipDtU/copy
 2. **Put it online:** in your copy, go to **Extensions → Apps Script → Deploy → New deployment → Web app**. Set Execute as: **Me** and Who has access: **Anyone**, then **Deploy → Allow**.
    (If Google says "unverified app": Advanced → Go to project. It's your own copy.)
 3. **Fill it in:** open your web app link (signed in to the same Google account) → tap **✏️ Edit your store** → fill in the 4 steps → pick your short link (e.g. `mydavaonline.github.io/pkmedical`) → print the QR poster for your counter.
