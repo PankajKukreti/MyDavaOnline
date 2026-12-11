@@ -282,3 +282,13 @@ export function getStatusRowClass(status: StockStatus): string {
   if (status === 'Low Stock') return 'bg-amber-50/45 hover:bg-amber-50/70';
   return 'bg-rose-50/45 hover:bg-rose-50/70';
 }
+
+/** Full word for each medicine form code (shown instead of "TAB", "SYP"…). */
+export const FORM_NAME: Record<string, { en: string; hi: string }> = {
+  TAB: { en: 'Tablet', hi: 'टैबलेट' },
+  CAP: { en: 'Capsule', hi: 'कैप्सूल' },
+  SYP: { en: 'Syrup', hi: 'सिरप' },
+  INJ: { en: 'Injection', hi: 'इंजेक्शन' },
+  TOP: { en: 'Cream/Spray', hi: 'क्रीम/स्प्रे' },
+  PWD: { en: 'Powder', hi: 'पाउडर' },
+};

@@ -1,5 +1,7 @@
 import {createRoot} from 'react-dom/client';
-import App from './App.tsx';
+import {Boot} from './pages/Boot';
+import {startUiLanguage} from './components/uiLanguage';
 import './index.css';
 
-createRoot(document.getElementById('root')!).render(<App />);
+startUiLanguage();
+createRoot(document.getElementById('root')!).render(<Boot />);

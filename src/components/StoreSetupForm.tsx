@@ -62,6 +62,8 @@ export const StoreSetupForm: React.FC<StoreSetupFormProps> = ({
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [photoError, setPhotoError] = useState(false);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const [photoMsg, setPhotoMsg] = useState('');
   const [savedNotice, setSavedNotice] = useState(false);
   const [showOptional, setShowOptional] = useState(false);
 
@@ -81,8 +83,11 @@ export const StoreSetupForm: React.FC<StoreSetupFormProps> = ({
   const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-
+    e.target.value = '';
+    setPhotoBusy(true); setPhotoMsg('');
+    const fail = () => { setPhotoBusy(false); setPhotoMsg("Couldn't use this photo. Try another. / यह फोटो नहीं लगी। दूसरी लगाएं।"); };
     const reader = new FileReader();
+    reader.onerror = fail;
     reader.onload = () => {
       if (typeof reader.result !== 'string') return;
       const img = new Image();
@@ -96,9 +101,11 @@ export const StoreSetupForm: React.FC<StoreSetupFormProps> = ({
         if (!ctx) return;
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
         const compressed = canvas.toDataURL('image/jpeg', 0.7);
+        setPhotoBusy(false);
         setPhotoError(false);
         updateField('pharmacistPhotoUrl', compressed);
       };
+      img.onerror = fail;
       img.src = reader.result;
     };
     reader.readAsDataURL(file);
@@ -135,7 +142,7 @@ export const StoreSetupForm: React.FC<StoreSetupFormProps> = ({
       <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 border-b border-slate-200 pb-5">
         <div>
           <h1 className="text-2xl font-semibold text-slate-900 mt-1">
-            Store &amp; Pharmacist Details
+            {(profile.storeName || '').trim() ? `${profile.storeName.trim()}: details / ${profile.storeName.trim()}: जानकारी` : 'Store and pharmacist details / स्टोर और फार्मासिस्ट जानकारी'}
           </h1>
         </div>
         <div className="hidden">
@@ -158,16 +165,22 @@ export const StoreSetupForm: React.FC<StoreSetupFormProps> = ({
         </div>
       </div>
 
+      <details className="lg:hidden bg-teal-50 border border-teal-200 rounded-xl px-4 py-3 text-sm text-teal-950">
+        <summary className="font-semibold cursor-pointer">🚀 Go live in 5 minutes / 5 मिनट में लाइव</summary>
+        <p className="pt-2">Fill all fields marked * / * वाली सभी जानकारी भरें</p>
+        <p className="pt-2">Saves automatically ✓ / अपने आप सेव होता है ✓</p>
+        <p className="pt-2">Photo: a clear face photo / फोटो: साफ चेहरे वाली</p>
+      </details>
       <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-6 space-y-6 lg:space-y-0">
       <form onSubmit={handleSaveAndPreview} className="bg-white border border-slate-200 rounded-xl divide-y divide-slate-200">
         {/* Field 1 & 2: State Rule + Store Type */}
         <div className="p-6 grid grid-cols-1 md:grid-cols-2 gap-6">
           <div>
             <label htmlFor="state-preset" className="block text-sm font-medium text-slate-600">
-              01. State &amp; Authority Rule
+              01. State rule / राज्य नियम
             </label>
             <p className="text-xs text-slate-400 mt-0.5 mb-2">
-              Sets the compliance notice on your portal and QR poster.
+              Sets the notice on your page and QR poster. / आपके पेज और QR पोस्टर पर दिखेगा।
             </p>
             <select
               id="state-preset"
@@ -182,16 +195,16 @@ export const StoreSetupForm: React.FC<StoreSetupFormProps> = ({
               ))}
             </select>
             <p className="text-xs text-slate-500 mt-2">
-              Active rule: {selectedState.authorityFull}
+              {selectedState.authorityFull}
             </p>
           </div>
 
           <div>
             <span className="block text-sm font-medium text-slate-600">
-              02. Pharmacy Category
+              02. Pharmacy type / फार्मेसी प्रकार
             </span>
             <p className="text-xs text-slate-400 mt-0.5 mb-2">
-              Hospital mode adds Generic, PTR, and PTC pricing columns.
+              Hospital adds salt, PTR and PTC columns. / अस्पताल में सॉल्ट, PTR, PTC कॉलम जुड़ते हैं।
             </p>
             <div className="grid grid-cols-2 gap-2 p-1 bg-slate-100 rounded-lg">
               {(['retail', 'hospital'] as StoreType[]).map((type) => {
@@ -201,18 +214,18 @@ export const StoreSetupForm: React.FC<StoreSetupFormProps> = ({
                     key={type}
                     type="button"
                     onClick={() => updateField('storeType', type)}
-                    className={`flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
+                    className={`flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 px-2 py-3 sm:py-2 text-sm sm:text-xs font-medium rounded-md transition-colors text-center leading-tight ${
                       active
                         ? 'bg-teal-700 text-white shadow-sm'
                         : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
                     {type === 'retail' ? (
-                      <Store className="w-3.5 h-3.5 shrink-0" />
+                      <Store className="w-5 h-5 sm:w-3.5 sm:h-3.5 shrink-0" />
                     ) : (
-                      <Building2 className="w-3.5 h-3.5 shrink-0" />
+                      <Building2 className="w-5 h-5 sm:w-3.5 sm:h-3.5 shrink-0" />
                     )}
-                    <span>{active ? '✓ ' : ''}{type === 'retail' ? 'Retail Store' : 'Hospital Pharmacy'}</span>
+                    <span>{active ? '✓ ' : ''}{type === 'retail' ? 'Retail store / रिटेल स्टोर' : 'Hospital pharmacy / अस्पताल फार्मेसी'}</span>
                   </button>
                 );
               })}
@@ -230,7 +243,7 @@ export const StoreSetupForm: React.FC<StoreSetupFormProps> = ({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div>
               <label htmlFor="store-name" className="block text-sm font-medium text-slate-600 mb-1.5">
-                03. Medical Store Name <span className="text-teal-700">*Required</span>
+                03. Store name / स्टोर का नाम <span className="text-teal-700">*</span>
               </label>
               <input
                 id="store-name" maxLength={60}
@@ -238,7 +251,7 @@ export const StoreSetupForm: React.FC<StoreSetupFormProps> = ({
                 required
                 value={profile.storeName}
                 onChange={(e) => updateField('storeName', e.target.value)}
-                placeholder="Enter medical store name"
+                placeholder="Store name / स्टोर का नाम"
                 className={inputClass + errCls(profile.storeName)}
               />
               <ErrMsg v={profile.storeName} />
@@ -247,7 +260,7 @@ export const StoreSetupForm: React.FC<StoreSetupFormProps> = ({
 
             <div>
               <label htmlFor="license-numbers" className="block text-sm font-medium text-slate-600 mb-1.5">
-                04. Drug Licence Number(s) — Form 20 / Form 21 <span className="text-teal-700">*Required</span>
+                04. Drug licence no. (Form 20, 21) / ड्रग लाइसेंस नं. (फॉर्म 20, 21) <span className="text-teal-700">*</span>
               </label>
               <input
                 id="license-numbers" maxLength={80}
@@ -255,20 +268,20 @@ export const StoreSetupForm: React.FC<StoreSetupFormProps> = ({
                 required
                 value={profile.drugLicenseNumbers}
                 onChange={(e) => updateField('drugLicenseNumbers', e.target.value)}
-                placeholder="Enter Form 20 / Form 21 drug licence number(s)"
+                placeholder="e.g. UP-20B-1234, UP-21B-1235 / जैसे UP-20B-1234"
                 className={`${inputClass} font-mono` + errCls(profile.drugLicenseNumbers)}
               />
               <ErrMsg v={profile.drugLicenseNumbers} />
               <Count v={profile.drugLicenseNumbers} max={80} />
               <p className="text-[11px] text-slate-400 mt-1.5">
-                Separate multiple licences with a comma or dot.
+                Separate licences with a comma. / कई लाइसेंस हों तो कॉमा लगाएं।
               </p>
             </div>
           </div>
 
           <div>
             <label htmlFor="store-address" className="block text-sm font-medium text-slate-600 mb-1.5">
-              05. Full Licensed Premises Address <span className="text-teal-700">*Required</span>
+              05. Shop address / दुकान का पता <span className="text-teal-700">*</span>
             </label>
             <textarea
               id="store-address" maxLength={150}
@@ -276,7 +289,7 @@ export const StoreSetupForm: React.FC<StoreSetupFormProps> = ({
               required
               value={profile.address}
               onChange={(e) => updateField('address', e.target.value)}
-              placeholder="Enter full shop address (Shop No., Street, Area, City, PIN)"
+              placeholder="Shop no., street, area, city, PIN / दुकान नं., गली, इलाका, शहर, पिन"
               className={inputClass + errCls(profile.address)}
             />
               <ErrMsg v={profile.address} />
@@ -286,12 +299,12 @@ export const StoreSetupForm: React.FC<StoreSetupFormProps> = ({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {([
               ['req-holder', 'licenseHolderName', 'Licence Holder Name / लाइसेंस धारक'],
-              ['req-pharmacist', 'pharmacistName', 'Registered Pharmacist Name / फार्मासिस्ट का नाम'],
-              ['req-reg', 'pharmacistRegNo', 'Pharmacist Registration No. / पंजीकरण संख्या'],
+              ['req-pharmacist', 'pharmacistName', 'Pharmacist name / फार्मासिस्ट का नाम'],
+              ['req-reg', 'pharmacistRegNo', 'Pharmacist reg. no. / फार्मासिस्ट रजि. नंबर'],
             ] as const).map(([id, key, label]) => (
               <div key={id}>
                 <label htmlFor={id} className="block text-sm font-medium text-slate-600 mb-1.5">
-                  {label} <span className="text-teal-700">*Required</span>
+                  {label} <span className="text-teal-700">*</span>
                 </label>
                 <input id={id} type="text" maxLength={key === 'pharmacistRegNo' ? 30 : 50} value={(profile as any)[key] || ''}
                   onChange={(e) => updateField(key as any, e.target.value as any)}
@@ -320,7 +333,7 @@ export const StoreSetupForm: React.FC<StoreSetupFormProps> = ({
 
             <div className="flex-1">
               <p className="text-sm font-medium text-slate-600">
-                Pharmacist Photo / फार्मासिस्ट की फोटो <span className="text-teal-700">*Required</span>
+                Pharmacist Photo / फार्मासिस्ट की फोटो <span className="text-teal-700">*</span>
               </p>
               <p className="text-xs text-slate-400 mt-0.5 mb-3">
                 Upload a clear face photo from your phone. / फोन से साफ फोटो अपलोड करें।
@@ -339,9 +352,10 @@ export const StoreSetupForm: React.FC<StoreSetupFormProps> = ({
                   className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium text-slate-800 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 transition-colors whitespace-nowrap"
                 >
                   <Upload className="w-3.5 h-3.5" />
-                  Upload Photo
+                  {photoBusy ? 'Preparing photo… / फोटो तैयार हो रही है…' : 'Upload photo / फोटो लगाएं'}
                 </button>
                 <ErrMsg v={profile.pharmacistPhotoUrl} />
+                {photoMsg && <p className="text-xs font-semibold text-red-600">{photoMsg}</p>}
                 {profile.pharmacistPhotoUrl !== DEFAULT_PHARMACIST_PHOTO && (
                   <button
                     type="button"
@@ -351,7 +365,7 @@ export const StoreSetupForm: React.FC<StoreSetupFormProps> = ({
                     }}
                     className="hidden"
                   >
-                    Use Sample Portrait
+                    Use sample photo / सैंपल फोटो
                   </button>
                 )}
               </div>
@@ -368,21 +382,17 @@ export const StoreSetupForm: React.FC<StoreSetupFormProps> = ({
           >
             <div>
               <p className="text-sm font-medium text-slate-700">
-                + More details (optional){' '}
-                <span className="text-xs font-normal text-slate-400">(Phone, Opening hours)</span>
-              </p>
-              <p className="text-xs text-slate-400 mt-0.5 tabular-nums">
-                अतिरिक्त जानकारी (वैकल्पिक)
+                + More details: phone, timings (optional) / + और जानकारी: फोन, समय (वैकल्पिक)
               </p>
             </div>
             <span className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg shrink-0">
               {showOptional ? (
                 <>
-                  Hide <ChevronUp className="w-3.5 h-3.5" />
+                  <span>Hide / छिपाएं</span> <ChevronUp className="w-3.5 h-3.5" />
                 </>
               ) : (
                 <>
-                  Add / View <ChevronDown className="w-3.5 h-3.5" />
+                  <span>Add / जोड़ें</span> <ChevronDown className="w-3.5 h-3.5" />
                 </>
               )}
             </span>
@@ -393,70 +403,70 @@ export const StoreSetupForm: React.FC<StoreSetupFormProps> = ({
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div className="hidden">
                   <label htmlFor="holder-name" className="block text-sm font-medium text-slate-600 mb-1.5">
-                    Licence Holder Name
+                    Licence holder name / लाइसेंस धारक का नाम
                   </label>
                   <input
                     id="holder-name"
                     type="text"
                     value={profile.licenseHolderName}
                     onChange={(e) => updateField('licenseHolderName', e.target.value)}
-                    placeholder="Enter licence holder name"
+                    placeholder="Licence holder name / लाइसेंस धारक"
                     className={inputClass}
                   />
                 </div>
 
                 <div className={showOptional ? '' : 'hidden'}>
                   <label htmlFor="store-phone" className="block text-sm font-medium text-slate-600 mb-1.5">
-                    Store Phone / WhatsApp <span className="text-xs font-normal text-slate-400">(Shown only if entered)</span>
+                    Phone or WhatsApp / फोन या WhatsApp
                   </label>
                   <input
                     id="store-phone" maxLength={15}
                     type="tel"
                     value={profile.storePhone || ''}
                     onChange={(e) => updateField('storePhone', e.target.value)}
-                    placeholder="Enter store phone or WhatsApp number"
+                    placeholder="Phone or WhatsApp / फोन या WhatsApp"
                     className={inputClass}
                   />
                 </div>
 
                 <div className="hidden">
                   <label htmlFor="pharmacist-name" className="block text-sm font-medium text-slate-600 mb-1.5">
-                    Registered Pharmacist Name
+                    Pharmacist name / फार्मासिस्ट का नाम
                   </label>
                   <input
                     id="pharmacist-name"
                     type="text"
                     value={profile.pharmacistName}
                     onChange={(e) => updateField('pharmacistName', e.target.value)}
-                    placeholder="Enter registered pharmacist name"
+                    placeholder="Pharmacist name / फार्मासिस्ट का नाम"
                     className={inputClass}
                   />
                 </div>
 
                 <div className="hidden">
                   <label htmlFor="pharmacist-reg" className="block text-sm font-medium text-slate-600 mb-1.5">
-                    Pharmacist Registration Number
+                    Pharmacist reg. number / फार्मासिस्ट रजि. नंबर
                   </label>
                   <input
                     id="pharmacist-reg"
                     type="text"
                     value={profile.pharmacistRegNo}
                     onChange={(e) => updateField('pharmacistRegNo', e.target.value)}
-                    placeholder="Enter pharmacist registration number"
+                    placeholder="Registration number / रजिस्ट्रेशन नंबर"
                     className={`${inputClass} font-mono`}
                   />
                 </div>
 
                 <div className={showOptional ? '' : 'hidden'}>
                   <label htmlFor="store-hours" className="block text-sm font-medium text-slate-600 mb-1.5">
-                    Opening Hours <span className="text-xs font-normal text-slate-400">(Shown only if entered)</span>
+                    Shop timings / दुकान का समय
                   </label>
                   <input
                     id="store-hours" maxLength={40}
                     type="text"
                     value={profile.storeHours || ''}
                     onChange={(e) => updateField('storeHours', e.target.value)}
-                    placeholder="Enter shop timings (e.g. 9:00 AM – 10:00 PM)"
+                    placeholder="e.g. 9 AM – 10 PM / जैसे सुबह 9 – रात 10"
                     className={inputClass}
                   />
                 </div>
@@ -470,7 +480,7 @@ export const StoreSetupForm: React.FC<StoreSetupFormProps> = ({
                     type="text"
                     value={profile.customDomain}
                     onChange={(e) => updateField('customDomain', e.target.value)}
-                    placeholder="Enter domain if purchased (leave blank for Google Site URL)"
+                    placeholder="Your own domain, if any / अपना डोमेन, अगर है"
                     className={`${inputClass} font-mono`}
                   />
                 </div>
@@ -489,7 +499,7 @@ export const StoreSetupForm: React.FC<StoreSetupFormProps> = ({
             {savedNotice && (
               <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700">
                 <CheckCircle2 className="w-4 h-4" />
-                Updated
+                Updated / अपडेट
               </span>
             )}
             <button
@@ -497,23 +507,23 @@ export const StoreSetupForm: React.FC<StoreSetupFormProps> = ({
               onClick={onGoToStock}
               className="px-4 py-2.5 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0"
             >
-              Next: Weekly Stock List
+              Next: medicine stock / आगे: दवा स्टॉक
             </button>
             <button
               type="submit"
               className="inline-flex items-center gap-2 px-5 py-2.5 text-xs font-semibold text-white bg-teal-700 rounded-lg hover:bg-teal-800 transition-colors whitespace-nowrap shrink-0"
             >
-              Publish &amp; Preview Live
+              Preview page / पेज देखें
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
           </div>
         </div>
       </form>
-      <aside className="lg:sticky lg:top-24 self-start bg-teal-50 border border-teal-200 rounded-xl p-5 text-sm text-teal-950 space-y-3">
-        <p className="font-semibold text-base">Go live in 5 minutes / 5 मिनट में लाइव</p>
-        <p className="pt-3 border-t border-dashed border-teal-300">Fill all fields marked * / * वाली सभी जानकारी भरें</p>
-        <p className="pt-3 border-t border-dashed border-teal-300">Saves automatically ✓ / अपने आप सेव होता है ✓</p>
-        <p className="pt-3 border-t border-dashed border-teal-300">Photo: a clear face photo from your phone / फोन से साफ फोटो</p>
+      <aside className="hidden lg:block lg:sticky lg:top-24 self-start bg-teal-50 border border-teal-200 rounded-xl p-5 text-sm text-teal-950 space-y-1">
+        <p className="font-semibold text-base">🚀 Go live in 5 minutes / 5 मिनट में लाइव</p>
+        <p className="pt-2">Fill all fields marked * / * वाली सभी जानकारी भरें</p>
+        <p className="pt-2">Saves automatically ✓ / अपने आप सेव होता है ✓</p>
+        <p className="pt-2">Photo: a clear face photo / फोटो: साफ चेहरे वाली</p>
       </aside>
       </div>
     </div>

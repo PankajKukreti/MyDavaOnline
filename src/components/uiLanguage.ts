@@ -1,3 +1,4 @@
+import React from "react";
 /**
  * Shows only English or only Hindi for texts written as "English / हिंदी".
  * Works on the page itself, so no text in the app has to be rewritten.
@@ -74,4 +75,43 @@ export function watchUiLanguage(lang: UiLang): () => void {
   });
   obs.observe(document.body, { subtree: true, childList: true, characterData: true });
   return () => obs.disconnect();
+}
+
+// ---- Chosen language, shared by every screen ----
+const KEY = 'mdo_ui_lang';
+const EVT = 'mdo-lang';
+
+/** The language the person picked, or '' if they haven't picked yet. */
+export function chosenUiLang(): UiLang | '' {
+  try { const v = localStorage.getItem(KEY); return v === 'hi' || v === 'en' ? v : ''; } catch { return ''; }
+}
+/** Picked language, else the phone's language. */
+export function currentUiLang(): UiLang {
+  return chosenUiLang() || (/^hi/i.test(navigator.language || '') ? 'hi' : 'en');
+}
+export function setUiLang(lang: UiLang) {
+  try { localStorage.setItem(KEY, lang); } catch {}
+  document.documentElement.lang = lang;
+  window.dispatchEvent(new CustomEvent(EVT, { detail: lang }));
+}
+/** React hook: current language, updates when it changes anywhere. */
+export function useUiLang(): UiLang {
+  const [lang, setLang] = React.useState<UiLang>(currentUiLang);
+  React.useEffect(() => {
+    const on = (e: Event) => setLang((e as CustomEvent).detail);
+    window.addEventListener(EVT, on);
+    return () => window.removeEventListener(EVT, on);
+  }, []);
+  return lang;
+}
+/** Runs the one-language filter on the whole page for the current language. */
+export function startUiLanguage() {
+  let stop = watchUiLanguage(currentUiLang());
+  window.addEventListener(EVT, (e) => { stop(); stop = watchUiLanguage((e as CustomEvent).detail); });
+}
+/** Picks the right half of "English / हिंदी" in code (for share text, canvas, alerts). */
+export function tr(text: string, lang: UiLang = currentUiLang()): string {
+  const m = text.match(PAIR);
+  if (!m) return text;
+  return lang === 'en' ? text.slice(0, m.index) : text.slice(m.index! + m[0].length);
 }

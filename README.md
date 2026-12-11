@@ -1,18 +1,18 @@
 # MyDavaOnline — Free Pharmacy Website / मुफ्त फार्मेसी वेबसाइट
+**v14 Clear · 11 Dec 2026**
 
-Your pharmacy's public page (licence, pharmacist, weekly stock) plus a counter QR poster. It's free and runs on your own Google account.
+Your pharmacy's public page (licence, pharmacist, weekly stock) plus a counter QR poster. Free.
+
+## Start / शुरू करें
+1. Open **https://mydavaonline.github.io/app** → choose English or हिंदी.
+2. Tap **Sign in with Google** (or "Try without sign-in": saved on this device only).
+3. Fill the 4 steps. At step 4, sign in, confirm your link (made from your store name), then print or share the QR.
+
+Customers open `mydavaonline.github.io/<your-name>`. To edit later, open `/app` again and sign in with the same Google account.
+When your stock is more than 7 days old, the app shows a **Stock update due** banner.
 
 ## Try the demo / डेमो देखें
-https://mydavaonline.github.io/demo/ (no sign-in; your details stay on your device)
-
-## Setup (5 min) / सेटअप
-1. **Make your copy:** open this link and click **Make a copy**:
-   https://docs.google.com/spreadsheets/d/1rBlC-n6gdv3h7WU85ApGx7oP9yv1yTp_7FV5veipDtU/copy
-2. **Put it online:** in your copy, go to **Extensions → Apps Script → Deploy → New deployment → Web app**. Set Execute as: **Me** and Who has access: **Anyone**, then **Deploy → Allow**.
-   (If Google says "unverified app": Advanced → Go to project. It's your own copy.)
-3. **Fill it in:** open your web app link (signed in to the same Google account) → tap **✏️ Edit your store** → fill in the 4 steps → pick your short link (e.g. `mydavaonline.github.io/pkmedical`) → print the QR poster for your counter.
-
-Share the plain link (`…/exec`) with customers; it shows only the public page. You'll get a reminder email every Monday to update stock.
+https://mydavaonline.github.io/demo/ (no sign-in; details stay on your phone)
 
 ## Help / मदद
 https://docs.google.com/forms/d/e/1FAIpQLSdB0bL7idBo5jEnumB6RQzQyG17g8YJCfg775MS0XWXm-tWvw/viewform
@@ -22,4 +22,11 @@ MyDavaOnline is an independent free tool, not a government service. The store ow
 यह स्वतंत्र मुफ्त टूल है, सरकारी सेवा नहीं। जानकारी की ज़िम्मेदारी स्टोर मालिक की है।
 
 ## Developers
-The React source is in `src/`. Run `npm install --legacy-peer-deps && npm run build`, then copy `dist/index.html` to `Page.html`.
+- React + Vite source in `src/`. Data: Firebase Auth (Google) + Firestore (`asia-south1`), free Spark plan.
+- `stores/{slug}` = `{ ownerUid, profile, medicines, updatedAt }` (public read, owner write). The pharmacist photo is stored inside `profile`.
+- `owners/{uid}` = `{ slug, draft }` (draft is used until a short link is picked).
+- `catalog/{key}` = shared medicine names (no qty/prices); shown once 2 stores add the same name.
+- Security rules: `firestore.rules` (one store per account, size limits, one save per 3 s).
+- Terms and Privacy pages: `public-home/about/` (grievance officer: Pankaj Kukreti, pdygsp@gmail.com).
+- PDF guide link: set `GUIDE_PDF_URL` in `src/data/session.ts`.
+- Build: `npm install --legacy-peer-deps && npm run build` → `site/` folder. Upload the contents of `site/` to the `MyDavaOnline/mydavaonline.github.io` repo.

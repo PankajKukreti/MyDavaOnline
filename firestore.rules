@@ -1,0 +1,80 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function ownerDoc() { return /databases/$(database)/documents/owners/$(request.auth.uid); }
+    function storeDoc(s) { return /databases/$(database)/documents/stores/$(s); }
+
+    // Size limits for a store record
+    function validStore(d) {
+      return d.keys().hasOnly(['ownerUid', 'profile', 'medicines', 'updatedAt', 'savedAt'])
+        && d.medicines is list && d.medicines.size() <= 500
+        && d.profile is map
+        && d.profile.get('storeName', '').size() <= 100
+        && d.profile.get('pharmacistPhotoUrl', '').size() <= 60000;
+    }
+
+    // One record per store, e.g. stores/pk-medical. Everyone can view; only the owner can edit.
+    match /stores/{slug} {
+      allow read: if true;
+
+      // New link: 5–30 letters, not reserved, written together with the owner's note,
+      // and the owner's old link (if any) is removed in the same step → one store per account.
+      allow create: if signedIn()
+        && request.resource.data.ownerUid == request.auth.uid
+        && slug.matches('^[a-z0-9][a-z0-9-]{4,29}$')
+        && !(slug in ['demo', 'app', 'admin', 'help', 'about', 'www', 'index', '404'])
+        && validStore(request.resource.data)
+        && getAfter(ownerDoc()).data.slug == slug
+        && (!exists(ownerDoc())
+            || get(ownerDoc()).data.get('slug', '') == ''
+            || !existsAfter(storeDoc(get(ownerDoc()).data.slug)));
+
+      // Edits: owner only, at most one save every 3 seconds.
+      allow update: if signedIn()
+        && resource.data.ownerUid == request.auth.uid
+        && request.resource.data.ownerUid == request.auth.uid
+        && validStore(request.resource.data)
+        && request.resource.data.savedAt == request.time
+        && request.time > resource.data.get('savedAt', timestamp.value(0)) + duration.value(3, 's');
+
+      allow delete: if signedIn() && resource.data.ownerUid == request.auth.uid;
+    }
+
+    // Which store belongs to which account. Can only point to a store that has your account on it.
+    match /owners/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow delete: if signedIn() && request.auth.uid == uid;
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['slug', 'draft'])
+        && (request.resource.data.slug == ''
+            || getAfter(storeDoc(request.resource.data.slug)).data.ownerUid == uid)
+        && (resource == null
+            || resource.data.get('slug', '') == ''
+            || request.resource.data.slug != ''
+            || !existsAfter(storeDoc(resource.data.slug)));
+    }
+
+    // Shared medicine names (no quantity or prices). Each account can add a name once.
+    match /catalog/{key} {
+      allow read: if true;
+      allow create: if signedIn()
+        && key.size() <= 60
+        && request.resource.data.keys().hasOnly(['key', 'brandName', 'genericName', 'manufacturer', 'packSize', 'stores', 'count'])
+        && request.resource.data.key == key
+        && request.resource.data.brandName is string && request.resource.data.brandName.size() <= 60
+        && request.resource.data.genericName is string && request.resource.data.genericName.size() <= 80
+        && request.resource.data.manufacturer is string && request.resource.data.manufacturer.size() <= 60
+        && request.resource.data.packSize is string && request.resource.data.packSize.size() <= 30
+        && request.resource.data.stores.keys().hasOnly([request.auth.uid])
+        && request.resource.data.count == 1;
+      allow update: if signedIn()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stores', 'count'])
+        && request.resource.data.stores.diff(resource.data.stores).addedKeys().hasOnly([request.auth.uid])
+        && request.resource.data.stores.diff(resource.data.stores).removedKeys().size() == 0
+        && request.resource.data.stores.diff(resource.data.stores).changedKeys().size() == 0
+        && request.resource.data.count == request.resource.data.stores.size();
+    }
+  }
+}

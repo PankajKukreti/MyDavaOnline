@@ -28,6 +28,11 @@ import {
   StoreProfile,
 } from '../types/pharmacy';
 import { getGoogleSiteUrl } from './StoreSetupForm';
+import { setUiLang, useUiLang } from './uiLanguage';
+import { DisclaimerModal } from './AppChrome';
+import { buildShareText, shareWhatsApp } from './shareText';
+import { FORM_NAME } from '../types/pharmacy';
+import { HelpBox, HELP_STEP3 } from './HelpBox';
 
 interface PublicPortalPreviewProps {
   profile: StoreProfile;
@@ -42,10 +47,13 @@ export const PublicPortalPreview: React.FC<PublicPortalPreviewProps> = ({
   standalone = false,
   onExitStandalone,
 }) => {
-  const [lang, setLang] = useState<PortalLanguage>('en');
+  const lang: PortalLanguage = useUiLang();
+  const setLang = (l: PortalLanguage) => setUiLang(l);
+  const isPhone = typeof window !== 'undefined' && window.innerWidth < 768;
   const [deviceMode, setDeviceMode] = useState<'both' | 'desktop' | 'mobile'>(
-    standalone || window.innerWidth >= 768 ? 'desktop' : 'mobile'
+    standalone || !isPhone ? 'desktop' : 'mobile'
   );
+  const [showDisclaimer, setShowDisclaimer] = useState(false);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | StockStatus>('all');
   const [imgFailed, setImgFailed] = useState(false);
@@ -196,11 +204,12 @@ export const PublicPortalPreview: React.FC<PublicPortalPreviewProps> = ({
               </p>
             </div>
 
-            <a target="_blank" rel="noopener"
-              href={`https://wa.me/?text=${encodeURIComponent(`${profile.storeName} — licence, pharmacist & medicine stock: ${publicLink(profile)}`)}`}
-              className="no-print inline-flex items-center gap-1.5 mt-3 px-3 py-1.5 text-xs font-semibold text-teal-900 bg-white rounded-full">
-              📤 Share on WhatsApp / शेयर करें
-            </a>
+            {publicLink(profile) && (
+              <button type="button" onClick={() => shareWhatsApp(buildShareText(profile, medicines, lang))}
+                className="no-print inline-flex items-center gap-1.5 mt-3 px-3 py-1.5 text-xs font-semibold text-teal-900 bg-white rounded-full">
+                📤 {lang === 'hi' ? 'WhatsApp पर भेजें' : 'Share on WhatsApp'}
+              </button>
+            )}
             </div>
             {!isCompact && detailRows.length > 0 && (
               <dl className="mt-4 lg:mt-0 bg-white/10 rounded-xl p-4 text-sm text-white grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3">
@@ -344,20 +353,20 @@ export const PublicPortalPreview: React.FC<PublicPortalPreviewProps> = ({
                 </p>
               </div>
 
-              <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-100 rounded-lg self-start">
+              <div className="grid grid-cols-4 gap-1 p-1 bg-slate-100 rounded-lg w-full md:w-auto">
                 {(
                   [
-                    { key: 'all', label: copy.allFilter },
-                    { key: 'In Stock', label: copy.inStock },
-                    { key: 'Low Stock', label: copy.lowStock },
-                    { key: 'Out of Stock', label: copy.outOfStock },
+                    { key: 'all', label: `${lang === 'hi' ? 'सभी' : 'All'} ${medicines.length}` },
+                    { key: 'In Stock', label: `${lang === 'hi' ? 'उपलब्ध' : 'In stock'} ${medicines.filter((m) => m.status === 'In Stock').length}` },
+                    { key: 'Low Stock', label: `${lang === 'hi' ? 'कम' : 'Low'} ${medicines.filter((m) => m.status === 'Low Stock').length}` },
+                    { key: 'Out of Stock', label: `${lang === 'hi' ? 'खत्म' : 'Out'} ${medicines.filter((m) => m.status === 'Out of Stock').length}` },
                   ] as const
                 ).map((tab) => (
                   <button
                     key={tab.key}
                     type="button"
                     onClick={() => setStatusFilter(tab.key)}
-                    className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
+                    className={`px-1.5 py-2 text-xs font-medium rounded-md transition-colors whitespace-nowrap text-center ${
                       statusFilter === tab.key
                         ? 'bg-teal-700 text-white shadow-sm'
                         : 'text-slate-600 hover:text-slate-900'
@@ -405,35 +414,21 @@ export const PublicPortalPreview: React.FC<PublicPortalPreviewProps> = ({
                 filteredMedicines.map((item, idx) => {
                   const formBadge = getMedicineFormBadge(item.brandName, item.packSize);
                   return (
-                  <div
-                    key={item.id}
-                    className={`p-3.5 space-y-1.5 transition-colors ${getStatusRowClass(item.status)}`}
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <span className="text-slate-400 tabular-nums text-sm pt-0.5 w-6 shrink-0">{idx + 1}.</span>
-                      <div className="flex items-center gap-1.5 min-w-0">
-                        <span
-                          className={`inline-block px-1.5 py-0.5 text-[9px] font-bold font-mono rounded border shrink-0 ${formBadge.classes}`}
-                        >
-                          {formBadge.code}
-                        </span>
-                        <p className="text-xs font-semibold text-slate-900 leading-snug">
-                          {item.brandName}
-                        </p>
-                      </div>
-                      {renderStatusBadge(item)}
-                    </div>
-                    <p className="text-[11px] text-slate-600">
-                      {item.manufacturer} · {item.packSize}
+                  <div key={item.id} className={`p-3.5 space-y-1 ${getStatusRowClass(item.status)}`}>
+                    <p className="text-sm font-semibold text-slate-900 leading-snug">
+                      <span className="text-slate-400 font-normal tabular-nums mr-1.5">{idx + 1}.</span>{item.brandName}
                     </p>
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-xs text-slate-600 min-w-0">
+                        {[FORM_NAME[formBadge.code]?.[lang], item.manufacturer, item.packSize].filter((v) => String(v || '').trim()).join(' · ')}
+                      </p>
+                      <span className="shrink-0">{renderStatusBadge(item)}</span>
+                    </div>
                     {isHospital && (
-                      <div className="pt-1 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-700 border-t border-slate-100">
-                        <span className="text-slate-500">{item.genericName}</span>
-                        <span className="font-mono tabular-nums">
-                          PTR ₹{item.ptrPrice.toFixed(2)} ·{' '}
-                          <strong className="text-slate-900">PTC ₹{item.ptcPrice.toFixed(2)}</strong>
-                        </span>
-                      </div>
+                      <p className="text-xs text-slate-600 font-mono tabular-nums">
+                        {item.genericName && <span className="font-sans">{item.genericName} · </span>}
+                        PTR ₹{item.ptrPrice.toFixed(2)} · <strong className="text-slate-900">PTC ₹{item.ptcPrice.toFixed(2)}</strong>
+                      </p>
                     )}
                   </div>
                   );
@@ -530,10 +525,14 @@ export const PublicPortalPreview: React.FC<PublicPortalPreviewProps> = ({
           <div
             className={`${innerWidth} flex flex-col gap-1.5`}
           >
-            <span>{copy.footerNotice}</span>
-            <a href="https://github.com/PankajKukreti/MyDavaOnline" target="_blank" rel="noopener"
-              className="no-print font-semibold text-teal-700">Made with MyDavaOnline · Make your free pharmacy page →</a>
-            {(profile.shortSlug || profile.customDomain?.trim()) && <span className="font-mono text-slate-400 break-all">{publicLink(profile).replace('https://', '')}</span>}
+            <a href="https://mydavaonline.github.io/" target="_blank" rel="noopener"
+              className="no-print font-semibold text-teal-700">{lang === 'hi' ? 'MyDavaOnline से बना · अपना मुफ्त पेज बनाएं →' : 'Made with MyDavaOnline · Make your free page →'}</a>
+            <span>
+              {lang === 'hi' ? 'स्वतंत्र मुफ्त टूल, सरकारी सेवा नहीं। जानकारी स्टोर मालिक की है।' : 'Independent free tool, not a government service. Details are by the store owner.'}{' '}
+              <button type="button" onClick={() => setShowDisclaimer(true)} className="no-print underline">{lang === 'hi' ? 'अस्वीकरण' : 'Disclaimer'}</button>
+              {' · '}<a href="/about/terms.html" target="_blank" rel="noopener" className="no-print underline">{lang === 'hi' ? 'शर्तें' : 'Terms'}</a>
+              {' · '}<a href="/about/privacy.html" target="_blank" rel="noopener" className="no-print underline">{lang === 'hi' ? 'प्राइवेसी' : 'Privacy'}</a>
+            </span>
           </div>
         </div>
       </div>
@@ -543,6 +542,7 @@ export const PublicPortalPreview: React.FC<PublicPortalPreviewProps> = ({
   if (standalone) {
     return (
       <div className="min-h-screen bg-slate-50 flex flex-col">
+        {showDisclaimer && <DisclaimerModal onClose={() => setShowDisclaimer(false)} />}
         {onExitStandalone && (
           <div className="bg-white border-b border-slate-200 px-4 sm:px-8 lg:px-10 py-2.5 flex items-center justify-between gap-3">
             <span className="text-xs text-slate-600 truncate">
@@ -565,19 +565,20 @@ export const PublicPortalPreview: React.FC<PublicPortalPreviewProps> = ({
 
   return (
     <div className="w-full space-y-6">
+      {showDisclaimer && <DisclaimerModal onClose={() => setShowDisclaimer(false)} />}
       <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 border-b border-slate-200 pb-5">
         <div>
           <p className="text-xs font-medium text-teal-700 tracking-wide">
           </p>
           <h1 className="text-2xl font-semibold text-slate-900 mt-1">
-            Your Public Page / आपका पब्लिक पेज
+            {lang === 'hi' ? 'अपनी जानकारी जांचें' : 'Check your details'}
           </h1>
           <p className="text-sm text-slate-600 mt-1">
-            This is what customers and inspectors see when they scan your QR. / QR स्कैन करने पर ग्राहक और इंस्पेक्टर यही देखेंगे।
+            {lang === 'hi' ? 'QR स्कैन करने पर ग्राहक यही पेज देखेंगे। आगे: लिंक और QR।' : 'Customers see this page when they scan your QR. Next: get your link and QR.'}
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="hidden md:flex flex-wrap items-center gap-2.5">
           <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg">
             <button
               type="button"
@@ -602,7 +603,7 @@ export const PublicPortalPreview: React.FC<PublicPortalPreviewProps> = ({
               }`}
             >
               <Monitor className="w-3.5 h-3.5" />
-              Desktop
+              Computer / कंप्यूटर
             </button>
             <button
               type="button"
@@ -614,7 +615,7 @@ export const PublicPortalPreview: React.FC<PublicPortalPreviewProps> = ({
               }`}
             >
               <Smartphone className="w-3.5 h-3.5" />
-              Mobile
+              Phone / फोन
             </button>
           </div>
 
@@ -631,6 +632,7 @@ export const PublicPortalPreview: React.FC<PublicPortalPreviewProps> = ({
         </div>
       </div>
 
+      <HelpBox {...HELP_STEP3} />
       {/* Preview Frames: Desktop gets full width instead of being cramped */}
       {deviceMode === 'both' ? (
         <div className="space-y-8">
@@ -657,6 +659,8 @@ export const PublicPortalPreview: React.FC<PublicPortalPreviewProps> = ({
             </div>
           </div>
         </div>
+      ) : isPhone ? (
+        renderPortal(true, false)
       ) : deviceMode === 'mobile' ? (
         <div className="flex justify-center">
           <div className="w-full max-w-[396px] border-[8px] border-slate-900 rounded-[28px] bg-slate-900 p-1 shadow-sm">

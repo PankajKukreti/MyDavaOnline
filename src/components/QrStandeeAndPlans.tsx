@@ -1,4 +1,4 @@
-import { ShortLinkBox, SHORT_BASE } from './ShortLinkBox';
+import { ShortLinkBox, SHORT_BASE, SignInButton } from './ShortLinkBox';
 import React, { useRef, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import {
@@ -15,11 +15,20 @@ import {
 } from 'lucide-react';
 import { PORTAL_COPY, PortalLanguage, STATE_PRESETS, StoreProfile } from '../types/pharmacy';
 import { getGoogleSiteUrl } from './StoreSetupForm';
+import type { MedicineItem } from '../types/pharmacy';
+import { useUiLang } from './uiLanguage';
+import { isLocal } from '../data/session';
+import { buildShareText, sharePictureAndText, shareWhatsApp } from './shareText';
+import { makeShareCard } from './shareCard';
+import { HelpBox, HELP_STEP4 } from './HelpBox';
 
 interface QrStandeeAndPlansProps {
   profile: StoreProfile;
   portalUrl: string;
   medicineCount: number;
+  medicines: MedicineItem[];
+  readyIssue?: '' | 'step1' | 'step2';
+  onGoStep?: (n: 1 | 2) => void;
   onChangeSiteUrl?: (url: string) => void;
   onSaveSlug?: (slug: string) => void;
 }
@@ -81,8 +90,15 @@ export const QrStandeeAndPlans: React.FC<QrStandeeAndPlansProps> = ({
   profile,
   portalUrl,
   medicineCount,
+  medicines,
+  readyIssue = '',
+  onGoStep,
+  onSaveSlug,
 }) => {
-  const [standeeLang, setStandeeLang] = useState<PortalLanguage>('en');
+  const standeeLang: PortalLanguage = useUiLang();
+  const local = isLocal();
+  const [sharing, setSharing] = useState(false);
+  const [lockTap, setLockTap] = useState(false);
   const [posterColor, setPosterColor] = useState<'green' | 'bw'>('green');
   const [qrLinkTarget, setQrLinkTarget] = useState<'google_site' | 'preview' | 'custom'>(
     'preview'
@@ -106,7 +122,7 @@ export const QrStandeeAndPlans: React.FC<QrStandeeAndPlansProps> = ({
     ? `https://${profile.customDomain.trim().replace(/^https?:\/\//, '')}`
     : '';
 
-  const effectiveUrl = portalUrl;
+  const effectiveUrl = local ? '' : portalUrl;
   const printedLink = profile.shortSlug
     ? SHORT_BASE.replace('https://', '') + profile.shortSlug
     : customDomainUrl.replace(/^https?:\/\//, '');
@@ -136,7 +152,18 @@ export const QrStandeeAndPlans: React.FC<QrStandeeAndPlansProps> = ({
     setTimeout(() => setCopiedScript(false), 2000);
   };
 
-  const handleDownloadA4PosterPng = () => {
+  const handleShare = async () => {
+    const text = buildShareText(profile, medicines, standeeLang);
+    const svg = qrWrapperRef.current?.querySelector('svg');
+    if (!effectiveUrl || !svg) { shareWhatsApp(text); return; } // before sign-in/link: text only
+    setSharing(true);
+    try {
+      const png = await makeShareCard(svg, profile.storeName || '', effectiveUrl, standeeLang);
+      await sharePictureAndText(png, 'qr.png', text);
+    } finally { setSharing(false); }
+  };
+
+  const handleDownloadA4PosterPng = (mode: 'print' | 'save' = 'print') => {
     const svg = qrWrapperRef.current?.querySelector('svg');
     if (!svg) return;
 
@@ -291,18 +318,14 @@ export const QrStandeeAndPlans: React.FC<QrStandeeAndPlansProps> = ({
       );
 
       const pngUrl = canvas.toDataURL('image/png');
-      const link = document.createElement('a');
-      link.href = pngUrl;
-      link.download = `${(profile.storeName || 'pharmacy')
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, '-')}-a4-wall-poster.png`;
-      const w = window.open('', '_blank');
-      if (w) {
-        w.document.write(`<title>QR Poster</title><style>@page{size:A4 portrait;margin:0}html,body{margin:0;height:100%}img{display:block;width:100%;height:100vh;object-fit:contain}</style><body><img src="${pngUrl}" onload="setTimeout(function(){window.print()},300)"></body>`);
-        w.document.close();
-      } else {
+      if (mode === 'save') {
+        const link = document.createElement('a');
+        link.href = pngUrl;
+        link.download = `${(profile.storeName || 'pharmacy').toLowerCase().replace(/[^a-z0-9]+/g, '-')}-qr-poster.png`;
         link.click();
+        return;
       }
+      printPosterImage(pngUrl);
     };
 
     const startDraw = () => {
@@ -355,20 +378,24 @@ export const QrStandeeAndPlans: React.FC<QrStandeeAndPlansProps> = ({
           <p className="text-xs font-medium text-teal-700 tracking-wide">
           </p>
           <h1 className="text-2xl font-semibold text-slate-900 mt-1">
-            Your QR Poster / आपका QR पोस्टर
+            {standeeLang === 'hi' ? `${profile.storeName || 'आपका स्टोर'}: लिंक और QR` : `${profile.storeName || 'Your store'}: link and QR`}
           </h1>
           <p className="text-sm text-slate-600 mt-1">
-            Print it and put it at your billing counter. / इसे प्रिंट करके बिलिंग काउंटर पर लगाएं।
+            Confirm your link, then print the QR for your counter. / लिंक कन्फर्म करें, फिर काउंटर के लिए QR प्रिंट करें।
           </p>
         </div>
 
       </div>
 
-      {/* Main Two-Column Grid: Printable A4 Poster + Service Options */}
-      <div className="lg:grid lg:grid-cols-[minmax(0,620px)_minmax(0,1fr)] lg:gap-8 space-y-6 lg:space-y-0">
-        {/* Printable A4 Wall Poster */}
+      <div className="max-w-[620px] space-y-6">
+        <HelpBox {...HELP_STEP4} />
+        <ShortLinkBox profile={profile} onSave={(slug) => onSaveSlug?.(slug)} readyIssue={readyIssue} onGoStep={onGoStep} />
         <div className="space-y-3">
-          <div className="no-print flex flex-wrap items-center justify-between gap-2">
+          <p className="no-print font-semibold text-base text-slate-800">2. Your QR poster / 2. आपका QR पोस्टर</p>
+          {!effectiveUrl && (
+            <p className="no-print text-sm font-semibold text-amber-700">🔒 {local ? 'Sign in and confirm your link to unlock your poster. / पोस्टर के लिए साइन इन करें और लिंक कन्फर्म करें।' : 'Confirm your link above to unlock your poster. / पोस्टर के लिए ऊपर लिंक कन्फर्म करें।'}</p>
+          )}
+          <div className={`no-print flex flex-wrap items-center justify-between gap-2 ${effectiveUrl ? '' : 'hidden'}`}>
             {/* Link Target Toggle */}
             <div className="hidden">
               <button
@@ -421,7 +448,7 @@ export const QrStandeeAndPlans: React.FC<QrStandeeAndPlansProps> = ({
                   }`}
                 >
                   <Palette className="w-3 h-3" />
-                  Green
+                  Colour / रंगीन
                 </button>
                 <button
                   type="button"
@@ -432,36 +459,17 @@ export const QrStandeeAndPlans: React.FC<QrStandeeAndPlansProps> = ({
                       : 'text-slate-600'
                   }`}
                 >
-                  B&amp;W
+                  B&amp;W / ब्लैक-व्हाइट
                 </button>
               </div>
 
-              <div className="flex items-center gap-1 p-0.5 bg-slate-100 rounded-lg">
-                <button
-                  type="button"
-                  onClick={() => setStandeeLang('en')}
-                  className={`px-4 py-2 text-sm font-medium rounded-md transition-colors ${
-                    standeeLang === 'en' ? 'bg-teal-700 text-white shadow-sm' : 'text-slate-600'
-                  }`}
-                >
-                  EN
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setStandeeLang('hi')}
-                  className={`px-4 py-2 text-sm font-medium rounded-md transition-colors ${
-                    standeeLang === 'hi' ? 'bg-teal-700 text-white shadow-sm' : 'text-slate-600'
-                  }`}
-                >
-                  हिंदी
-                </button>
-              </div>
+
             </div>
           </div>
 
           {/* Printable A4 Wall Poster Sheet */}
           <div
-            className={`print-only-area bg-white rounded-xl overflow-hidden text-center border ${
+            className={`print-only-area bg-white rounded-xl overflow-hidden text-center border ${effectiveUrl ? '' : 'opacity-40 grayscale pointer-events-none select-none'} ${
               isGreen ? 'border-slate-300' : 'border-slate-900'
             }`}
           >
@@ -498,13 +506,17 @@ export const QrStandeeAndPlans: React.FC<QrStandeeAndPlansProps> = ({
                   isGreen ? 'border-teal-800' : 'border-slate-950'
                 }`}
               >
-                <QRCodeSVG
+                {effectiveUrl ? <QRCodeSVG
                   value={effectiveUrl}
                   size={188}
                   level="M"
                   includeMargin={false}
                   fgColor="#0f172a"
-                />
+                /> : (
+                  <p className="w-[188px] h-[188px] flex items-center justify-center text-sm font-semibold text-slate-700">
+                    {local ? 'Sign in to create your QR / QR बनाने के लिए साइन इन करें' : 'Your QR appears here after step 1 ↑ / चरण 1 के बाद QR यहां दिखेगा ↑'}
+                  </p>
+                )}
               </div>
 
               <p
@@ -524,46 +536,80 @@ export const QrStandeeAndPlans: React.FC<QrStandeeAndPlansProps> = ({
                 }`}
               >
                 <div className="flex flex-col sm:flex-row sm:justify-between gap-1">
-                  <dt className="text-slate-500 font-medium shrink-0">Drug Licence No(s):</dt>
+                  <dt className="text-slate-500 font-medium shrink-0">Drug Licence No(s): / ड्रग लाइसेंस नं.:</dt>
                   <dd className="font-mono font-semibold text-slate-900 text-left line-clamp-3 break-words">
                     {licenseText}
                   </dd>
                 </div>
                 <div className="flex flex-col sm:flex-row sm:justify-between gap-1">
-                  <dt className="text-slate-500 font-medium shrink-0">Licence Holder:</dt>
+                  <dt className="text-slate-500 font-medium shrink-0">Licence Holder: / लाइसेंस धारक:</dt>
                   <dd className="font-medium text-slate-900 text-left line-clamp-3">{holderText}</dd>
                 </div>
                 <div className="flex flex-col sm:flex-row sm:justify-between gap-1">
-                  <dt className="text-slate-500 font-medium shrink-0">Registered Pharmacist:</dt>
+                  <dt className="text-slate-500 font-medium shrink-0">Registered Pharmacist: / फार्मासिस्ट:</dt>
                   <dd className="font-medium text-slate-900 text-left line-clamp-3">{pharmacistText}</dd>
                 </div>
                 <div className="flex flex-col sm:flex-row sm:justify-between gap-1">
-                  <dt className="text-slate-500 font-medium shrink-0">Premises Address:</dt>
+                  <dt className="text-slate-500 font-medium shrink-0">Premises Address: / पता:</dt>
                   <dd className="text-slate-800 text-left line-clamp-3">{addressText}</dd>
                 </div>
                 <div className="flex flex-col sm:flex-row sm:justify-between gap-1 pt-1.5 border-t border-slate-200">
-                  <dt className="text-slate-500 font-medium shrink-0">Weekly Stock:</dt>
+                  <dt className="text-slate-500 font-medium shrink-0">Weekly Stock: / साप्ताहिक स्टॉक:</dt>
                   <dd className="font-mono text-[11px] text-slate-800 text-left line-clamp-3 tabular-nums">
-                    Updated {updatedText} · {medicineCount} Medicines Listed
+                    {standeeLang === 'hi' ? `अपडेट ${updatedText} · ${medicineCount} दवाइयां` : `Updated ${updatedText} · ${medicineCount} medicines`}
                   </dd>
                 </div>
               </dl>
             </div>
           </div>
-          <button type="button" onClick={handleDownloadA4PosterPng}
-            className="no-print w-full inline-flex items-center justify-center gap-2 px-5 py-4 text-base font-semibold text-white bg-teal-700 rounded-xl hover:bg-teal-800">
+          <button type="button" onClick={() => (effectiveUrl ? handleDownloadA4PosterPng('print') : setLockTap(true))}
+            className={`no-print w-full inline-flex items-center justify-center gap-2 px-5 py-4 text-base font-semibold rounded-xl ${effectiveUrl ? 'text-white bg-teal-700 hover:bg-teal-800' : 'text-slate-500 bg-slate-200'}`}>
             <Printer className="w-5 h-5" />
-            Print / Save QR Poster / पोस्टर प्रिंट करें
+            Print QR poster / QR पोस्टर प्रिंट करें
           </button>
+          <div className="no-print grid grid-cols-2 gap-2">
+            <button type="button" onClick={() => (effectiveUrl ? handleDownloadA4PosterPng('save') : setLockTap(true))}
+              className={`px-3 py-3 text-sm font-medium rounded-xl border ${effectiveUrl ? 'text-slate-700 bg-white border-slate-300' : 'text-slate-500 bg-slate-100 border-slate-200'}`}>
+              ⬇ Save as image / फोटो सेव करें
+            </button>
+            <button type="button" disabled={sharing} onClick={handleShare}
+              className="px-3 py-3 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-xl">
+              📤 Share on WhatsApp / WhatsApp पर भेजें
+            </button>
+          </div>
+          {!effectiveUrl && lockTap && (
+            <div className="no-print space-y-2">
+              <p className="text-sm font-semibold text-amber-800">{local ? 'Sign in to get your QR. / QR के लिए साइन इन करें।' : 'Confirm your link above to get your QR. / QR के लिए ऊपर लिंक कन्फर्म करें।'}</p>
+              {local && <SignInButton />}
+            </div>
+          )}
+          {!effectiveUrl && <p className="no-print text-xs text-slate-500">Share sends your details as text. / शेयर से आपकी जानकारी टेक्स्ट में जाएगी।</p>}
         </div>
 
-        <aside className="no-print space-y-4 lg:sticky lg:top-24 self-start">
-            <ShortLinkBox profile={profile} onSave={(slug) => onSaveSlug?.(slug)} />
-          <p className="text-sm text-slate-600 bg-white border border-slate-200 rounded-xl p-4">
-            Want us to set it up or connect your billing software? Tap <b>Help / मदद</b> → Contact us.
-          </p>
-        </aside>
+
       </div>
     </div>
   );
 };
+
+/** Prints only the poster picture, in this same tab, scaled to one A4 page. */
+function printPosterImage(pngUrl: string) {
+  document.getElementById('print-poster')?.remove();
+  const box = document.createElement('div');
+  box.id = 'print-poster';
+  const img = new Image();
+  img.alt = 'QR poster';
+  box.appendChild(img);
+  document.body.appendChild(box);
+  const done = () => {
+    document.body.classList.remove('printing-poster');
+    box.remove();
+    window.removeEventListener('afterprint', done);
+  };
+  img.onload = () => {
+    document.body.classList.add('printing-poster');
+    window.addEventListener('afterprint', done);
+    setTimeout(() => { window.print(); setTimeout(done, 60000); }, 200);
+  };
+  img.src = pngUrl;
+}

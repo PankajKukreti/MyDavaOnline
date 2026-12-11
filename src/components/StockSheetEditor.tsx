@@ -26,9 +26,15 @@ import {
   StoreType,
 } from '../types/pharmacy';
 import { CatalogMedicine, ESSENTIAL_100_MEDICINES } from '../data/essentialMedicines';
+import { contributeShared, searchShared } from '../data/sharedCatalog';
+import { MAX_MEDICINES } from '../data/storeApi';
+import { downloadStockCsv } from './stockCsv';
+import { tr, useUiLang } from './uiLanguage';
+import { HelpBox, HELP_STEP2 } from './HelpBox';
 
 interface StockSheetEditorProps {
   storeType: StoreType;
+  storeName: string;
   lastUpdatedIso: string;
   medicines: MedicineItem[];
   onChangeMedicines: (items: MedicineItem[]) => void;
@@ -37,6 +43,7 @@ interface StockSheetEditorProps {
 
 export const isSampleId = (id: string) => /^med-\d{1,2}$/.test(String(id));
 
+const PACK_CHIPS = ['Strip of 10', 'Strip of 15', '100 ml', '1 vial'];
 const CUSTOM_CATALOG_KEY = 'davasetu_custom_catalog_v1';
 const DIRECTORY_CONFIG_KEY = 'mydavaonline_directory_config_v1';
 
@@ -176,12 +183,14 @@ function parseCatalogCsv(rawText: string): CatalogMedicine[] {
 
 export const StockSheetEditor: React.FC<StockSheetEditorProps> = ({
   storeType,
+  storeName,
   lastUpdatedIso,
   medicines,
   onChangeMedicines,
   onMarkVerifiedToday,
 }) => {
   const isHospital = storeType === 'hospital';
+  const lang = useUiLang();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const catalogInputRef = useRef<HTMLInputElement>(null);
   const newBrandInputRef = useRef<HTMLInputElement>(null);
@@ -290,18 +299,25 @@ export const StockSheetEditor: React.FC<StockSheetEditorProps> = ({
   const [newPtr, setNewPtr] = useState('45.00');
   const [newPtc, setNewPtc] = useState('62.00');
 
+  const [sharedHits, setSharedHits] = useState<CatalogMedicine[]>([]);
+  useEffect(() => {
+    const t = setTimeout(() => { searchShared(newBrand).then(setSharedHits).catch(() => setSharedHits([])); }, 400);
+    return () => clearTimeout(t);
+  }, [newBrand]);
+  const kbdNav = useRef(false);
+
   const brandSuggestions = useMemo(() => {
     const q = newBrand.trim().toLowerCase();
     if (q.length < 1) return masterCatalog.slice(0, 8);
-    return masterCatalog
-      .filter(
-        (m) =>
-          m.brandName.toLowerCase().includes(q) ||
-          m.genericName.toLowerCase().includes(q) ||
-          m.barcode.toLowerCase().includes(q)
-      )
-      .slice(0, 8);
-  }, [newBrand, masterCatalog]);
+    const local = masterCatalog.filter(
+      (m) =>
+        m.brandName.toLowerCase().includes(q) ||
+        m.genericName.toLowerCase().includes(q) ||
+        m.barcode.toLowerCase().includes(q)
+    );
+    const seen = new Set(local.map((m) => m.brandName.toLowerCase()));
+    return [...local, ...sharedHits.filter((m) => !seen.has(m.brandName.toLowerCase()))].slice(0, 8);
+  }, [newBrand, masterCatalog, sharedHits]);
 
   const scanSuggestions = useMemo(() => {
     const q = scanInput.trim().toLowerCase();
@@ -383,7 +399,8 @@ export const StockSheetEditor: React.FC<StockSheetEditorProps> = ({
   }, [scanActiveIdx]);
 
   useEffect(() => {
-    if (showSuggestions) {
+    if (showSuggestions && kbdNav.current) {
+      kbdNav.current = false;
       brandOptionRefs.current[brandActiveIdx]?.scrollIntoView({ block: 'nearest' });
     }
   }, [brandActiveIdx, showSuggestions]);
@@ -428,6 +445,11 @@ export const StockSheetEditor: React.FC<StockSheetEditorProps> = ({
     setNewPtr(cat.ptrPrice.toFixed(2));
     setNewPtc(cat.ptcPrice.toFixed(2));
     setShowSuggestions(false);
+    // Phones: close the keyboard (no letter→number keyboard jump). Computers: go to Qty.
+    if (window.matchMedia('(pointer: coarse)').matches) {
+      (document.activeElement as HTMLElement | null)?.blur();
+      return;
+    }
     setTimeout(() => {
       newQtyInputRef.current?.focus();
       newQtyInputRef.current?.select();
@@ -435,6 +457,7 @@ export const StockSheetEditor: React.FC<StockSheetEditorProps> = ({
   };
 
   const handleBrandKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') kbdNav.current = true;
     if (e.key === 'ArrowDown' && brandSuggestions.length > 0) {
       e.preventDefault();
       setShowSuggestions(true);
@@ -455,6 +478,10 @@ export const StockSheetEditor: React.FC<StockSheetEditorProps> = ({
   const handleAddMedicine = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newBrand.trim()) return;
+    if (medicines.length >= MAX_MEDICINES) {
+      setImportFeedback('Limit reached: 500 medicines max / सीमा: अधिकतम 500 दवाइयां');
+      return;
+    }
 
     const cleanBrand = newBrand.trim();
     const cleanGeneric = newGeneric.trim() || 'As per pack label';
@@ -469,7 +496,7 @@ export const StockSheetEditor: React.FC<StockSheetEditorProps> = ({
       const q = dup.quantity + quantity;
       onChangeMedicines(medicines.map((m) => (m.id === dup.id
         ? { ...m, quantity: q, status: q === 0 ? 'Out of Stock' : q <= 10 ? 'Low Stock' : 'In Stock' } : m)));
-      setImportFeedback(`${dup.brandName}: already in your list, quantity updated to ${q} / पहले से लिस्ट में है, मात्रा अपडेट की गई`);
+      setImportFeedback(`${dup.brandName}: already in list, quantity now ${q} / ${dup.brandName}: पहले से लिस्ट में, मात्रा अब ${q}`);
       setNewBrand('');
       return;
     }
@@ -503,6 +530,7 @@ export const StockSheetEditor: React.FC<StockSheetEditorProps> = ({
         barcode: `DIR-${Date.now().toString().slice(-6)}`,
       };
       setCustomCatalog((prev) => [newCatalogEntry, ...prev]);
+      contributeShared(newCatalogEntry);
 
       if (autoContribute && directoryWriteUrl.trim()) {
         fetch(directoryWriteUrl.trim(), {
@@ -523,9 +551,7 @@ export const StockSheetEditor: React.FC<StockSheetEditorProps> = ({
           `Added "${cleanBrand}" to your stock & submitted to the Central Medicine Directory.`
         );
       } else {
-        setImportFeedback(
-          `Added "${cleanBrand}" to your stock & saved to the shared autocomplete catalog.`
-        );
+        setImportFeedback(`Added ${cleanBrand} ✓ / ${cleanBrand} जोड़ी गई ✓`);
       }
     }
 
@@ -685,12 +711,13 @@ export const StockSheetEditor: React.FC<StockSheetEditorProps> = ({
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 border-b border-slate-200 pb-5">
         <div>
           <h1 className="text-2xl font-semibold text-slate-900 mt-1">
-            Weekly Medicine Stock / साप्ताहिक दवा स्टॉक
+            {tr(`${storeName}: medicine stock / ${storeName}: दवा स्टॉक`, lang)}
           </h1>
         </div>
 
       </div>
 
+      <HelpBox mode="phone" {...HELP_STEP2} />
       <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-6 space-y-6 lg:space-y-0">
       <div className="min-w-0 space-y-6">
       {importFeedback && (
@@ -701,156 +728,85 @@ export const StockSheetEditor: React.FC<StockSheetEditorProps> = ({
             onClick={() => setImportFeedback(null)}
             className="text-emerald-700 hover:text-emerald-900"
           >
-            Dismiss
+            ✕
           </button>
         </div>
       )}
 
-      {/* Quick Add Manual Form with Type-Ahead Autocomplete */}
-      <form
-        id="add-medicine"
-        onSubmit={handleAddMedicine}
-        className="bg-white border border-slate-200 rounded-xl p-4 space-y-3"
-      >
-        <p className="text-xs font-medium text-slate-500">
-          Add medicine / दवा जोड़ें
-        </p>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5 items-end">
-          <div className={`relative ${isHospital ? 'lg:col-span-2' : 'lg:col-span-3'}`}>
-            <label className="block text-[11px] text-slate-500 mb-1">Medicine / Brand</label>
-            <input
-              ref={newBrandInputRef}
-              type="text"
-              required
-              value={newBrand}
+      {/* Add medicine box: name, company, pack + qty side by side, (PTR + PTC), Add */}
+      <form id="add-medicine" onSubmit={handleAddMedicine} className="bg-white border border-slate-200 rounded-xl p-4 space-y-3">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <p className="text-base font-semibold text-slate-900">Add medicine / दवा जोड़ें</p>
+          {realCount < 5
+            ? <p className="text-sm font-semibold text-amber-700">{tr(`${realCount} of 5 added · ${5 - realCount} more needed / 5 में से ${realCount} · ${5 - realCount} और चाहिए`, lang)}</p>
+            : <p className="text-sm font-semibold text-emerald-700">{tr(`${realCount} added ✓ · go to next step / ${realCount} जोड़ी ✓ · आगे बढ़ें`, lang)}</p>}
+        </div>
+        <div className="grid grid-cols-2 lg:grid-cols-12 gap-2.5 items-end">
+          <div className="relative col-span-2 lg:col-span-4">
+            <label className="block text-xs font-medium text-slate-600 mb-1">Medicine name * / दवा का नाम *</label>
+            <input ref={newBrandInputRef} type="text" required value={newBrand} autoComplete="off"
               onFocus={() => setShowSuggestions(true)}
               onBlur={() => setTimeout(() => setShowSuggestions(false), 180)}
               onKeyDown={handleBrandKeyDown}
-              onChange={(e) => {
-                setNewBrand(e.target.value);
-                setShowSuggestions(true);
-              }}
-              placeholder="Type name or salt, e.g. para / दवा लिखें"
-              className="w-full px-3 py-2 text-xs bg-slate-50/70 border border-slate-300 rounded-lg placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-600"
-            />
+              onChange={(e) => { setNewBrand(e.target.value); setShowSuggestions(true); }}
+              placeholder="e.g. para / जैसे para"
+              className="w-full px-3 py-2.5 text-sm bg-slate-50/70 border border-slate-300 rounded-lg placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-600" />
             {showSuggestions && brandSuggestions.length > 0 && (
-              <div className="absolute left-0 right-0 top-full mt-1 bg-white border border-slate-200 rounded-lg shadow-lg z-30 divide-y divide-slate-100 max-h-56 overflow-y-auto min-w-[260px]">
-                {brandSuggestions.map((cat, idx) => {
-                  const isHighlighted = idx === brandActiveIdx;
-                  const formBadge = getMedicineFormBadge(cat.brandName, cat.packSize);
-                  return (
-                    <button
-                      key={`${cat.barcode}-${cat.brandName}-manual`}
-                      ref={(el) => {
-                        brandOptionRefs.current[idx] = el;
-                      }}
-                      type="button"
-                      onMouseEnter={() => setBrandActiveIdx(idx)}
-                      onMouseDown={() => handleSelectSuggestion(cat)}
-                      className={`w-full px-3 py-2 text-left transition-colors ${
-                        isHighlighted ? 'bg-teal-50 ring-1 ring-inset ring-teal-500' : 'hover:bg-slate-50'
-                      }`}
-                    >
-                      <p className="text-xs font-medium text-slate-900 flex items-center gap-1.5">
-                        <span
-                          className={`inline-block px-1.5 py-0.5 text-[9px] font-bold font-mono rounded border shrink-0 ${formBadge.classes}`}
-                        >
-                          {formBadge.code}
-                        </span>
-                        <span className="truncate">{cat.brandName}</span>
-                      </p>
-                      <p className="text-[11px] text-slate-500 truncate mt-0.5">
-                        {cat.genericName} · {cat.manufacturer}
-                      </p>
-                    </button>
-                  );
-                })}
+              <div className="absolute left-0 right-0 top-full mt-1 bg-white border border-slate-200 rounded-lg shadow-lg z-30 divide-y divide-slate-100 max-h-60 overflow-y-auto">
+                {brandSuggestions.map((cat, idx) => (
+                  <button key={`${cat.barcode}-${cat.brandName}-manual`}
+                    ref={(el) => { brandOptionRefs.current[idx] = el; }}
+                    type="button" onMouseDown={() => handleSelectSuggestion(cat)}
+                    className={`w-full px-3 py-2.5 text-left ${idx === brandActiveIdx ? 'bg-teal-50' : 'hover:bg-slate-50'}`}>
+                    <span className="block text-sm font-medium text-slate-900">{cat.brandName}</span>
+                    <span className="block text-xs text-slate-500 truncate">{[cat.genericName, cat.manufacturer].filter(Boolean).join(' · ')}</span>
+                  </button>
+                ))}
               </div>
             )}
           </div>
-
           {isHospital && (
-            <div className="lg:col-span-2">
-              <label className="block text-[11px] text-slate-500 mb-1">Generic / Salt</label>
-              <input
-                type="text"
-                value={newGeneric}
-                onChange={(e) => setNewGeneric(e.target.value)}
-                placeholder="Enter salt name"
-                className="w-full px-3 py-2 text-xs bg-slate-50/70 border border-slate-300 rounded-lg placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-600"
-              />
+            <div className="col-span-2 lg:col-span-3">
+              <label className="block text-xs font-medium text-slate-600 mb-1">Salt / सॉल्ट</label>
+              <input type="text" value={newGeneric} onChange={(e) => setNewGeneric(e.target.value)} className="w-full px-3 py-2.5 text-sm bg-slate-50/70 border border-slate-300 rounded-lg placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-600" />
             </div>
           )}
-
-          <div className={isHospital ? 'lg:col-span-2' : 'lg:col-span-3'}>
-            <label className="block text-[11px] text-slate-500 mb-1">Manufacturer</label>
-            <input
-              type="text"
-              value={newManufacturer}
-              onChange={(e) => setNewManufacturer(e.target.value)}
-              placeholder="Enter company name"
-              className="w-full px-3 py-2 text-xs bg-slate-50/70 border border-slate-300 rounded-lg placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-600"
-            />
+          <div className="col-span-2 lg:col-span-3">
+            <label className="block text-xs font-medium text-slate-600 mb-1">Company / कंपनी</label>
+            <input type="text" value={newManufacturer} onChange={(e) => setNewManufacturer(e.target.value)} className="w-full px-3 py-2.5 text-sm bg-slate-50/70 border border-slate-300 rounded-lg placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-600" />
           </div>
-
           <div className="lg:col-span-2">
-            <label className="block text-[11px] text-slate-500 mb-1">Pack</label>
-            <input
-              type="text"
-              value={newPack}
-              onChange={(e) => setNewPack(e.target.value)}
-              placeholder="Enter pack size"
-              className="w-full px-3 py-2 text-xs bg-slate-50/70 border border-slate-300 rounded-lg placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-600"
-            />
+            <label className="block text-xs font-medium text-slate-600 mb-1">Pack / पैक</label>
+            <input type="text" value={newPack} onChange={(e) => setNewPack(e.target.value)} className="w-full px-3 py-2.5 text-sm bg-slate-50/70 border border-slate-300 rounded-lg placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-600" />
           </div>
-
           <div className="lg:col-span-1">
-            <label className="block text-[11px] text-slate-500 mb-1">Qty</label>
-            <input
-              ref={newQtyInputRef}
-              type="number"
-              min={0}
-              step={1}
-              value={newQty}
-              onChange={(e) => setNewQty(e.target.value)}
-              className="w-full px-2.5 py-2 text-xs tabular-nums bg-slate-50/70 border border-slate-300 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-600"
-            />
+            <label className="block text-xs font-medium text-slate-600 mb-1">Qty / मात्रा</label>
+            <input ref={newQtyInputRef} type="text" inputMode="numeric" pattern="[0-9]*" value={newQty}
+              onChange={(e) => setNewQty(e.target.value.replace(/\D/g, ''))} className="w-full px-3 py-2.5 text-sm bg-slate-50/70 border border-slate-300 rounded-lg placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-600 tabular-nums" />
           </div>
-
+          <div className="col-span-2 flex flex-wrap gap-1.5 lg:hidden">
+            {PACK_CHIPS.map((c) => (
+              <button key={c} type="button" onClick={() => setNewPack(c)}
+                className={`px-2.5 py-1.5 text-xs rounded-full border ${newPack === c ? 'border-teal-600 text-teal-800 bg-teal-50' : 'border-slate-300 text-slate-600 bg-white'}`}>{c}</button>
+            ))}
+          </div>
           {isHospital && (
             <>
               <div className="lg:col-span-1">
-                <label className="block text-[11px] text-slate-500 mb-1">PTR (₹)</label>
-                <input
-                  type="number"
-                  step="0.01"
-                  min={0}
-                  value={newPtr}
-                  onChange={(e) => setNewPtr(e.target.value)}
-                  className="w-full px-2.5 py-2 text-xs tabular-nums bg-slate-50/70 border border-slate-300 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-600"
-                />
+                <label className="block text-xs font-medium text-slate-600 mb-1">PTR ₹</label>
+                <input type="text" inputMode="decimal" value={newPtr} onChange={(e) => setNewPtr(e.target.value.replace(/[^0-9.]/g, ''))} className="w-full px-3 py-2.5 text-sm bg-slate-50/70 border border-slate-300 rounded-lg placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-600 tabular-nums" />
               </div>
               <div className="lg:col-span-1">
-                <label className="block text-[11px] text-slate-500 mb-1">PTC (₹)</label>
-                <input
-                  type="number"
-                  step="0.01"
-                  min={0}
-                  value={newPtc}
-                  onChange={(e) => setNewPtc(e.target.value)}
-                  className="w-full px-2.5 py-2 text-xs tabular-nums bg-slate-50/70 border border-slate-300 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-600"
-                />
+                <label className="block text-xs font-medium text-slate-600 mb-1">PTC ₹</label>
+                <input type="text" inputMode="decimal" value={newPtc} onChange={(e) => setNewPtc(e.target.value.replace(/[^0-9.]/g, ''))} className="w-full px-3 py-2.5 text-sm bg-slate-50/70 border border-slate-300 rounded-lg placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-600 tabular-nums" />
               </div>
             </>
           )}
-
-          <div className={isHospital ? 'lg:col-span-1' : 'lg:col-span-3'}>
-            <button
-              type="submit"
-              className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-white bg-slate-900 rounded-lg hover:bg-slate-800 transition-colors whitespace-nowrap"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              Add Row
+          <div className="col-span-2 lg:col-span-12">
+            <button type="submit"
+              className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-3 text-base font-semibold text-slate-800 bg-white border-2 border-slate-800 rounded-lg hover:bg-slate-50">
+              <Plus className="w-4 h-4" />
+              Add medicine / दवा जोड़ें
             </button>
           </div>
         </div>
@@ -865,7 +821,7 @@ export const StockSheetEditor: React.FC<StockSheetEditorProps> = ({
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Filter stock sheet by medicine, generic, or company..."
+              placeholder="Search your list / अपनी लिस्ट में खोजें"
               className="w-full pl-9 pr-8 py-2 text-xs border border-slate-200 rounded-lg placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-600"
             />
             {query && (
@@ -891,19 +847,19 @@ export const StockSheetEditor: React.FC<StockSheetEditorProps> = ({
             <thead>
               <tr className="bg-slate-50 border-b border-slate-200 text-xs font-medium text-slate-600">
                 <th className="py-2.5 pl-4 pr-1 w-8">#</th>
-                <th className="py-2.5 px-4">Medicine / Brand</th>
-                {isHospital && <th className="py-2.5 px-4">Generic / Salt</th>}
-                <th className="py-2.5 px-4">Manufacturer</th>
-                <th className="py-2.5 px-4">Pack</th>
-                <th className="py-2.5 px-4 text-right">Qty</th>
-                <th className="py-2.5 px-4">Availability</th>
+                <th className="py-2.5 px-4">Medicine / दवा</th>
+                {isHospital && <th className="py-2.5 px-4">Salt / सॉल्ट</th>}
+                <th className="py-2.5 px-4">Company / कंपनी</th>
+                <th className="py-2.5 px-4">Pack / पैक</th>
+                <th className="py-2.5 px-4 text-right">Qty / मात्रा</th>
+                <th className="py-2.5 px-4">Status / स्थिति</th>
                 {isHospital && (
                   <>
                     <th className="py-2.5 px-4 text-right">PTR (₹)</th>
                     <th className="py-2.5 px-4 text-right">PTC (₹)</th>
                   </>
                 )}
-                <th className="py-2.5 px-4 text-right">Action</th>
+                <th className="py-2.5 px-4 text-right">Remove / हटाएं</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-xs">
@@ -913,7 +869,7 @@ export const StockSheetEditor: React.FC<StockSheetEditorProps> = ({
                     colSpan={isHospital ? 10 : 7}
                     className="py-10 px-4 text-center text-slate-500 space-y-2"
                   >
-                    <p>No medicines listed yet. Scan a barcode, add a medicine above, or import your CSV.</p>
+                    <p>No medicines yet. Add one above. / अभी कोई दवा नहीं। ऊपर से जोड़ें।</p>
                     <button
                       type="button"
                       onClick={handleLoadSampleRows} style={{ display: 'none' }}
@@ -991,9 +947,9 @@ export const StockSheetEditor: React.FC<StockSheetEditorProps> = ({
                             : 'text-rose-700 border-rose-200'
                         }`}
                       >
-                        <option value="In Stock">In Stock</option>
-                        <option value="Low Stock">Low Stock</option>
-                        <option value="Out of Stock">Out of Stock</option>
+                        <option value="In Stock">In stock / उपलब्ध</option>
+                        <option value="Low Stock">Low stock / कम</option>
+                        <option value="Out of Stock">Out of stock / खत्म</option>
                       </select>
                     </td>
                     {isHospital && (
@@ -1046,25 +1002,21 @@ export const StockSheetEditor: React.FC<StockSheetEditorProps> = ({
       </div>
       </div>
       <aside className="space-y-4 lg:sticky lg:top-24 self-start">
-      <details open className="bg-teal-50 border border-teal-200 rounded-xl p-4 text-sm text-teal-950">
-        <summary className="font-semibold mb-1.5 cursor-pointer">ℹ️ How to add medicines / दवा कैसे जोड़ें</summary>
-        <ol className="list-decimal pl-5 space-y-0.5">
-          <li>Click the <b>Medicine</b> box and type the name or salt (e.g. <b>para</b>). / दवा का नाम लिखें।</li>
-          <li>Pick from the list. Name, salt and company fill in by themselves. / लिस्ट से चुनें।</li>
-          <li>Set quantity, then click <b>Add Row</b>. / मात्रा डालें और Add Row दबाएं।</li>
-          <li>Add at least <b>5 medicines</b> and update every week. / कम से कम 5 दवाइयां जोड़ें।</li>
-        </ol>
-        {realCount < 5 && (
-          <p className="mt-2 font-semibold text-amber-800">{realCount} of 5 added · {5 - realCount} more needed / और {5 - realCount} जोड़ें</p>
+        <HelpBox mode="desktop" {...HELP_STEP2} />
+        {medicines.length > 0 && (
+          <button type="button" onClick={() => downloadStockCsv(medicines, storeName, isHospital)}
+            className="w-full px-3 py-2.5 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50">
+            ⬇ Download list (CSV) / लिस्ट डाउनलोड (CSV)
+          </button>
         )}
-      </details>
+
         {realCount >= 5 && (
           <div className="bg-white border border-slate-200 rounded-xl p-4 text-sm space-y-2">
-            <p className="text-slate-600 pb-2 border-b border-dashed border-slate-300">Last updated / अंतिम अपडेट: <b>{new Date(lastUpdatedIso).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}</b></p>
-            {daysSinceUpdate > 7 && <p className="text-amber-700 font-semibold">Weekly update due / अपडेट करें</p>}
+            <p className="text-slate-600 pb-2 border-b border-dashed border-slate-300"><span>Last updated / अंतिम अपडेट</span>: <b>{new Date(lastUpdatedIso).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}</b></p>
+
             <button type="button" onClick={onMarkVerifiedToday}
               className="w-full px-3 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50">
-              ✓ Mark Updated Today
+              ✓ Mark updated today / आज अपडेट किया
             </button>
           </div>
         )}
