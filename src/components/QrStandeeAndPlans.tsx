@@ -1,3 +1,4 @@
+import { ShortLinkBox, SHORT_BASE } from './ShortLinkBox';
 import React, { useRef, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import {
@@ -20,6 +21,7 @@ interface QrStandeeAndPlansProps {
   portalUrl: string;
   medicineCount: number;
   onChangeSiteUrl?: (url: string) => void;
+  onSaveSlug?: (slug: string) => void;
 }
 
 const APPS_SCRIPT_SNIPPET = `// Free DIY Google Apps Script — Paste inside Extensions > Apps Script
@@ -104,7 +106,10 @@ export const QrStandeeAndPlans: React.FC<QrStandeeAndPlansProps> = ({
     ? `https://${profile.customDomain.trim().replace(/^https?:\/\//, '')}`
     : '';
 
-  const effectiveUrl = customDomainUrl || portalUrl;
+  const effectiveUrl = portalUrl;
+  const printedLink = profile.shortSlug
+    ? SHORT_BASE.replace('https://', '') + profile.shortSlug
+    : customDomainUrl.replace(/^https?:\/\//, '');
 
   const storeTitle = profile.storeName || 'Your Medical Store Name';
   const licenseText = profile.drugLicenseNumbers || 'Form 20 / Form 21 Pending';
@@ -228,7 +233,7 @@ export const QrStandeeAndPlans: React.FC<QrStandeeAndPlansProps> = ({
       // Website Link pill-free callout below QR
       ctx.fillStyle = accentText;
       ctx.font = '600 24px "JetBrains Mono", monospace';
-      if (customDomainUrl) ctx.fillText(customDomainUrl.replace(/^https?:\/\//, ''), W / 2, 1085, W - 140);
+      if (printedLink) ctx.fillText(printedLink, W / 2, 1085, W - 140);
 
       // Details Box for Mandatory Wall Display Info
       const infoX = 96;
@@ -507,7 +512,7 @@ export const QrStandeeAndPlans: React.FC<QrStandeeAndPlansProps> = ({
                   isGreen ? 'text-teal-800' : 'text-slate-950'
                 }`}
               >
-                {customDomainUrl.replace(/^https?:\/\//, '')}
+                {printedLink}
               </p>
 
               {/* Complete Wall Compliance Box */}
@@ -553,28 +558,7 @@ export const QrStandeeAndPlans: React.FC<QrStandeeAndPlansProps> = ({
         </div>
 
         <aside className="no-print space-y-4 lg:sticky lg:top-24 self-start">
-        <div className="no-print bg-teal-50 border border-teal-200 rounded-xl p-5 text-sm text-teal-950 space-y-3">
-        <p className="font-semibold text-base">Get your website address (free) / अपनी वेबसाइट का पता बनाएं</p>
-        <ol className="list-decimal pl-5 space-y-1">
-          <li>Copy your store link below. / नीचे का लिंक कॉपी करें।</li>
-          <li>Open <b>sites.google.com</b> → <b>Blank site</b> → name it with your store name. / स्टोर के नाम से साइट बनाएं।</li>
-          <li><b>Insert → Embed → By URL</b> → paste the link → <b>Insert</b>. Make the box full size.</li>
-          <li><b>Publish</b> → choose your web address (e.g. medcare-lucknow) → copy that address and paste it below.</li>
-        </ol>
-        <div className="flex flex-col sm:flex-row gap-2">
-          <input readOnly value={portalUrl} onFocus={(e) => e.currentTarget.select()}
-            className="flex-1 min-w-0 px-3 py-2 bg-white border border-teal-300 rounded-lg font-mono text-xs" />
-          <button type="button" onClick={() => { try { navigator.clipboard.writeText(portalUrl); } catch {} setCopiedUrl(true); setTimeout(() => setCopiedUrl(false), 2000); }}
-            className="px-4 py-2 font-semibold text-white bg-teal-700 rounded-lg whitespace-nowrap">{copiedUrl ? 'Copied ✓' : 'Copy link'}</button>
-        </div>
-        <div className="border-t border-dashed border-teal-300 pt-3">
-          <label className="block font-semibold mb-1">Your Google Site address (optional) / गूगल साइट का पता</label>
-        <input value={profile.customDomain || ''} onChange={(e) => onChangeSiteUrl?.(e.target.value.trim())}
-          placeholder="sites.google.com/view/…"
-          className="w-full px-3 py-2 bg-white border border-teal-300 rounded-lg" />
-        <p className="text-xs text-teal-800">{customDomainUrl ? 'QR poster now uses your Google Site address ✓' : 'Optional — if you skip this, the QR uses your store link.'}</p>
-        </div>
-      </div>
+            <ShortLinkBox profile={profile} onSave={(slug) => onSaveSlug?.(slug)} />
           <p className="text-sm text-slate-600 bg-white border border-slate-200 rounded-xl p-4">
             Want us to set it up or connect your billing software? Tap <b>Help / मदद</b> → Contact us.
           </p>

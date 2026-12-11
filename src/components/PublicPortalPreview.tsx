@@ -1,3 +1,4 @@
+import { publicLink } from './ShortLinkBox';
 import React, { useMemo, useState } from 'react';
 import {
   Search,
@@ -194,7 +195,7 @@ export const PublicPortalPreview: React.FC<PublicPortalPreviewProps> = ({
             </div>
 
             <a target="_blank" rel="noopener"
-              href={`https://wa.me/?text=${encodeURIComponent(`${profile.storeName} — licence, pharmacist & medicine stock: ${profile.customDomain?.trim() ? 'https://' + profile.customDomain.trim().replace(/^https?:\/\//, '') : ((window as any).__APP_URL__ || '')}`)}`}
+              href={`https://wa.me/?text=${encodeURIComponent(`${profile.storeName} — licence, pharmacist & medicine stock: ${publicLink(profile)}`)}`}
               className="no-print inline-flex items-center gap-1.5 mt-3 px-3 py-1.5 text-xs font-semibold text-teal-900 bg-white rounded-full">
               📤 Share on WhatsApp / शेयर करें
             </a>
@@ -530,7 +531,7 @@ export const PublicPortalPreview: React.FC<PublicPortalPreviewProps> = ({
             <span>{copy.footerNotice}</span>
             <a href="https://github.com/PankajKukreti/MyDavaOnline" target="_blank" rel="noopener"
               className="no-print font-semibold text-teal-700">Made with MyDavaOnline · Make your free pharmacy page →</a>
-            {profile.customDomain?.trim() && <span className="font-mono text-slate-400 break-all">{displayDomain}</span>}
+            {(profile.shortSlug || profile.customDomain?.trim()) && <span className="font-mono text-slate-400 break-all">{publicLink(profile).replace('https://', '')}</span>}
           </div>
         </div>
       </div>

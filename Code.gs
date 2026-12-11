@@ -1,5 +1,5 @@
 /**
- * MyDavaOnline — v9 Demo · 11 Dec 2026
+ * MyDavaOnline — v10 Short link · 11 Dec 2026
  * Paste this in a Google Sheet: Extensions → Apps Script.
  * Needs one more file: + → HTML → name it  Page  → paste Page.html
  * Independent free helper tool, not a government service.
@@ -14,6 +14,7 @@ function doGet(e) {
     __DATA__: readAll_(),
     __VIEW__: view,
     __IS_OWNER__: isOwner_(),
+    __OWNER_KEY__: isOwner_() ? ownerKey_() : '',
     __APP_URL__: ScriptApp.getService().getUrl(),
   };
   var js = Object.keys(boot).map(function (k) {
@@ -70,6 +71,14 @@ function readAll_() {
     });
   }
   return out;
+}
+
+/** Private key that proves this store owns its short link. */
+function ownerKey_() {
+  var props = PropertiesService.getScriptProperties();
+  var k = props.getProperty('OWNER_KEY');
+  if (!k) { k = Utilities.getUuid(); props.setProperty('OWNER_KEY', k); }
+  return k;
 }
 
 function isOwner_() {

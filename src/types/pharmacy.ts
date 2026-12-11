@@ -27,6 +27,7 @@ export interface StoreProfile {
   pharmacistRegNo: string;
   pharmacistPhotoUrl: string;
   customDomain: string;
+  shortSlug?: string;
   storePhone?: string;
   storeHours?: string;
   lastUpdatedIso: string;

@@ -17,6 +17,7 @@ import { StockSheetEditor } from './components/StockSheetEditor';
 import { PublicPortalPreview } from './components/PublicPortalPreview';
 import { QrStandeeAndPlans } from './components/QrStandeeAndPlans';
 import { isSampleId } from './components/StockSheetEditor';
+import { publicLink } from './components/ShortLinkBox';
 
 type ActiveTab = 'setup' | 'stock' | 'portal' | 'standee';
 
@@ -103,7 +104,7 @@ export default function App() {
   };
 
   const livePreviewUrl =
-    `${(window as any).__APP_URL__ || ''}`;
+    publicLink(profile);
 
   if (standalonePublic) {
     return (
@@ -369,6 +370,7 @@ export default function App() {
               profile={profile}
               portalUrl={livePreviewUrl}
               onChangeSiteUrl={(url) => setProfile((p) => ({ ...p, customDomain: url }))}
+              onSaveSlug={(slug) => setProfile((p) => ({ ...p, shortSlug: slug }))}
               medicineCount={medicines.length}
             />
           )}
