@@ -58,6 +58,15 @@ export default function App() {
   useEffect(() => {
     if (firstRun.current) { firstRun.current = false; return; }
     if (standalonePublic || !canEdit) return;
+    if ((window as any).__DEMO__) {
+      try {
+        localStorage.setItem('mdo_demo', JSON.stringify({ profile: cleanProfile(profile), medicines }));
+        setSaveMsg('Saved on this device ✓ / इस डिवाइस पर सेव');
+      } catch {
+        setSaveMsg('Not saved: browser storage is full');
+      }
+      return;
+    }
     const gs = (window as any).google?.script?.run;
     if (!gs) return;
     setSaveMsg('Saving… / सेव हो रहा है…');
@@ -98,7 +107,7 @@ export default function App() {
 
   if (standalonePublic) {
     return (
-      <>{canEdit && (
+      <><DemoBar />{canEdit && (
         <div className="no-print sticky top-0 z-40 bg-slate-900 text-white px-4 py-2.5 flex items-center justify-between gap-3 text-sm">
           <span>You're the store owner / आप स्टोर मालिक हैं</span>
           <button type="button" onClick={() => setStandalonePublic(false)}
@@ -291,6 +300,7 @@ export default function App() {
 
       {/* Main Content Area */}
       <div className="flex-1 lg:pl-64 flex flex-col min-w-0">
+        <DemoBar />
         {/* Top Bar Contract: Breadcrumb on Left, 1-2 Actions on Right */}
         <header className="no-print sticky top-0 z-20 bg-white/95 backdrop-blur-sm border-b border-slate-200 px-4 sm:px-8 py-3.5 flex items-center justify-between gap-4">
           <div className="flex items-center gap-2 text-sm min-w-0">
@@ -442,6 +452,17 @@ function AboutPage({ onClose }: { onClose: () => void }) {
           <a href={HELP_LINK} target="_blank" rel="noopener" className="flex-1 text-center px-4 py-3 font-medium text-slate-700 border border-slate-300 rounded-xl">💬 Contact us</a>
         </div>
       </div>
+    </div>
+  );
+}
+
+const GITHUB_LINK = 'https://github.com/PankajKukreti/MyDavaOnline';
+function DemoBar() {
+  if (!(window as any).__DEMO__) return null;
+  return (
+    <div className="no-print bg-amber-100 text-amber-950 text-xs sm:text-sm px-4 py-2 flex items-center justify-between gap-3">
+      <span>Demo · your details stay on this device only / डेमो · जानकारी सिर्फ आपके फोन में</span>
+      <a href={GITHUB_LINK} target="_blank" rel="noopener" className="font-semibold underline whitespace-nowrap">Make your own free page →</a>
     </div>
   );
 }
